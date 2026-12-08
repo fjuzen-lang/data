@@ -1,0 +1,3062 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>8-Bit Escape Room — Vg1 Elektro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-dark: #0f131c;
+      --panel-bg: #1b2234;
+      --panel-border: #3a476a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-dark);
+      color: #f8fafc;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 24px 24px;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    .font-pixel {
+      font-family: 'Press Start 2P', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      letter-spacing: 0.04em;
+      line-height: 1.5;
+    }
+
+    .pixel-box {
+      background-color: var(--panel-bg);
+      border: 3px solid #090c12;
+      box-shadow:
+        inset 0 0 0 2px var(--panel-border),
+        0 6px 0 #070a10;
+      border-radius: 6px;
+    }
+
+    .pixel-box-light {
+      background-color: #263049;
+      border: 2px solid #090c12;
+      box-shadow:
+        inset 0 0 0 2px #4c5d88,
+        0 4px 0 #070a10;
+      border-radius: 6px;
+    }
+
+    .pixel-btn {
+      border: 3px solid #090c12;
+      box-shadow:
+        inset 0 -3px 0 rgba(0, 0, 0, 0.35),
+        inset 0 2px 0 rgba(255, 255, 255, 0.2),
+        0 4px 0 #070a10;
+      border-radius: 6px;
+      transition: transform 0.08s ease, filter 0.12s ease;
+      cursor: pointer;
+    }
+
+    .pixel-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .pixel-btn:active:not(:disabled),
+    .pixel-btn.pressed {
+      transform: translateY(3px);
+      box-shadow:
+        inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+        0 1px 0 #070a10;
+    }
+
+    .pixel-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .pixel-input {
+      background-color: #0d121d;
+      border: 3px solid #090c12;
+      box-shadow: inset 0 0 0 2px #475569;
+      border-radius: 6px;
+      color: #ffffff;
+      user-select: text;
+    }
+
+    .pixel-input:focus {
+      outline: none;
+      box-shadow: inset 0 0 0 2px #38bdf8, 0 0 0 3px rgba(56, 189, 248, 0.25);
+    }
+
+    .pixel-input:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    canvas#game-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 10;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      border-radius: 4px;
+      background-color: #141821;
+      touch-action: none;
+    }
+
+    canvas.avatar-canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+
+    @keyframes floatScore {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      80% { opacity: 1; transform: translateY(-24px) scale(1.05); }
+      100% { opacity: 0; transform: translateY(-32px) scale(0.95); }
+    }
+
+    .animate-float-score {
+      animation: floatScore 1.35s ease-out forwards;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #0f131c;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2 sm:p-4 md:p-5">
+
+  <!-- Topp-HUD -->
+  <header class="w-full max-w-5xl mx-auto mb-3">
+    <div class="pixel-box p-2.5 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Tittel, spiller-avatar & aktivt rom -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-11 h-11 rounded bg-slate-900 border-2 border-slate-950 flex items-center justify-center shrink-0 overflow-hidden" aria-hidden="true">
+          <canvas id="hud-avatar-canvas" width="44" height="44" class="avatar-canvas w-11 h-11"></canvas>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-pixel text-[10px] sm:text-xs text-emerald-400">8-BIT ESCAPE ROOM</span>
+            <span id="hud-player-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30">
+              Vg1 Elektro
+            </span>
+          </div>
+          <div id="hud-room-title" class="text-xs sm:text-sm font-semibold text-slate-200 mt-0.5">Rom 1 av 4: Elektro-slusen</div>
+        </div>
+      </div>
+
+      <!-- Statusbrikker (Poeng, Tid, Hint) + Kontroller -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
+        <div class="pixel-box-light px-2.5 py-1.5 flex items-center gap-1.5 relative">
+          <span class="text-slate-300">Poeng:</span>
+          <span id="hud-score" class="font-pixel text-[11px] text-amber-300">4000</span>
+          <div id="score-delta-container" class="pointer-events-none absolute -bottom-6 right-0 z-30"></div>
+        </div>
+
+        <div class="pixel-box-light px-2.5 py-1.5 flex items-center gap-1.5">
+          <span class="text-slate-300">Tid:</span>
+          <span id="hud-timer" class="font-pixel text-[11px] text-emerald-300">00:00</span>
+        </div>
+
+        <div class="pixel-box-light px-2.5 py-1.5 flex items-center gap-1.5">
+          <span class="text-slate-300">Hint:</span>
+          <span id="hud-hints" class="font-pixel text-[11px] text-sky-300">0</span>
+        </div>
+
+        <button
+          id="btn-open-leaderboard"
+          type="button"
+          class="pixel-btn bg-indigo-600 text-white px-2.5 py-1.5 font-bold flex items-center gap-1"
+          title="Vis Topp 5 Highscore-liste"
+        >
+          <span>🏆</span>
+          <span>Topp 5</span>
+        </button>
+
+        <button
+          id="btn-sound"
+          type="button"
+          class="pixel-btn bg-slate-700 text-white px-2.5 py-1.5 font-semibold flex items-center gap-1"
+          aria-label="Slå lyd av eller på"
+        >
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label" class="hidden lg:inline">Lyd</span>
+        </button>
+
+        <button
+          id="btn-reset"
+          type="button"
+          class="pixel-btn bg-rose-700 text-white px-2.5 py-1.5 font-semibold"
+        >
+          Start på nytt
+        </button>
+
+        <button
+          id="btn-open-teacher"
+          type="button"
+          class="pixel-btn bg-amber-500 text-slate-950 px-2.5 py-1.5 font-bold"
+        >
+          🔒 Lærer
+        </button>
+      </div>
+    </div>
+
+    <!-- Romfremdrift -->
+    <div id="room-progress-bar" class="grid grid-cols-4 gap-2 mt-2"></div>
+  </header>
+
+  <!-- Spillområde -->
+  <main class="w-full max-w-5xl mx-auto flex-1 flex flex-col items-center justify-center">
+    <div class="pixel-box p-2 sm:p-3 w-full relative">
+      <!-- Mål-banner over spillbrettet -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 mb-2 rounded bg-slate-900/90 border border-slate-700/80 text-xs">
+        <div class="flex items-center gap-2">
+          <span id="door-status-dot" class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+          <span id="objective-text" class="text-slate-200 font-medium">
+            Gå bort til oppgaveterminalen (trykk E / Mellomrom) for å finne koden til jerndøren.
+          </span>
+        </div>
+        <div class="text-slate-400 hidden md:block">
+          Styr: <span class="text-slate-200 font-semibold">Piltaster / WASD</span> • Undersøk: <span class="text-slate-200 font-semibold">E / Mellomrom</span>
+        </div>
+      </div>
+
+      <!-- 2D Topp-ned Piksel-Canvas -->
+      <div class="relative w-full">
+        <canvas id="game-canvas" width="800" height="500" aria-label="2D 8-bit escape room spillbrett"></canvas>
+
+        <!-- Seiersoverlegg når alle rom er fullført -->
+        <div
+          id="victory-overlay"
+          class="hidden absolute inset-0 bg-slate-950/92 rounded flex flex-col items-center justify-center p-3 sm:p-6 text-center overflow-y-auto custom-scroll"
+        >
+          <div class="pixel-box max-w-2xl w-full p-4 sm:p-6 space-y-4 my-auto">
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <span class="inline-block px-3 py-1 rounded bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-xs font-bold">
+                ALLE ROM FULLFØRT!
+              </span>
+              <span id="victory-rank-badge" class="hidden px-3 py-1 rounded bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-bold">
+                NY TOPP 5 PLASSERING!
+              </span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+              <canvas id="victory-avatar-canvas" width="64" height="64" class="avatar-canvas w-16 h-16 bg-slate-900 rounded border-2 border-slate-700 shrink-0"></canvas>
+              <div class="text-center sm:text-left">
+                <h1 class="font-pixel text-xs sm:text-base text-amber-300">
+                  GRATULERER, <span id="victory-player-name">LAG</span>!
+                </h1>
+                <p id="victory-avatar-role" class="text-xs text-sky-300 font-semibold mt-1">Elektriker-lærling</p>
+              </div>
+            </div>
+
+            <!-- Poeng, Tid, Hint og Feil forsøk -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+              <div class="pixel-box-light p-2.5 border-amber-400/60">
+                <div class="text-[11px] text-slate-400">Sluttpoeng</div>
+                <div id="final-score" class="font-pixel text-xs sm:text-sm text-amber-300 mt-1">0</div>
+              </div>
+              <div class="pixel-box-light p-2.5">
+                <div class="text-[11px] text-slate-400">Total tid</div>
+                <div id="final-time" class="font-pixel text-xs sm:text-sm text-emerald-300 mt-1">00:00</div>
+              </div>
+              <div class="pixel-box-light p-2.5">
+                <div class="text-[11px] text-slate-400">Hint brukt</div>
+                <div id="final-hints" class="font-pixel text-xs sm:text-sm text-sky-300 mt-1">0</div>
+              </div>
+              <div class="pixel-box-light p-2.5">
+                <div class="text-[11px] text-slate-400">Feil forsøk</div>
+                <div id="final-wrong" class="font-pixel text-xs sm:text-sm text-rose-300 mt-1">0</div>
+              </div>
+            </div>
+
+            <!-- Topp 5 liste direkte på seiersskjermen -->
+            <div class="pixel-box-light p-3 text-left space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-pixel text-[10px] sm:text-xs text-amber-300">🏆 TOPP 5 — VG1 ELEKTRO</span>
+                <span class="text-[11px] text-slate-400">Beste poengsum</span>
+              </div>
+              <div id="victory-leaderboard-list" class="space-y-1.5"></div>
+            </div>
+
+            <div class="pt-1 flex flex-wrap items-center justify-center gap-3">
+              <button
+                id="btn-play-again"
+                type="button"
+                class="pixel-btn bg-emerald-600 text-white px-6 py-2.5 text-sm font-bold"
+              >
+                Ny runde (Velg avatar)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Berøringskontroller / D-pad for nettbrett, Chromebook og mobil -->
+      <div class="mt-3 flex items-center justify-between gap-3 px-1 sm:px-3 md:hidden">
+        <div class="grid grid-cols-3 gap-1.5 w-36 h-36" aria-label="Retningsknapper">
+          <div></div>
+          <button type="button" data-dir="up" class="dpad-btn pixel-btn bg-slate-700 text-white font-bold text-base flex items-center justify-center">▲</button>
+          <div></div>
+          <button type="button" data-dir="left" class="dpad-btn pixel-btn bg-slate-700 text-white font-bold text-base flex items-center justify-center">◀</button>
+          <div class="rounded bg-slate-800/70 border border-slate-700"></div>
+          <button type="button" data-dir="right" class="dpad-btn pixel-btn bg-slate-700 text-white font-bold text-base flex items-center justify-center">▶</button>
+          <div></div>
+          <button type="button" data-dir="down" class="dpad-btn pixel-btn bg-slate-700 text-white font-bold text-base flex items-center justify-center">▼</button>
+          <div></div>
+        </div>
+
+        <div class="flex flex-col items-end gap-2">
+          <p class="text-[11px] text-slate-400 text-right max-w-[165px]">
+            Gå inntil et objekt og trykk på knappen under (eller trykk direkte på objektet).
+          </p>
+          <button
+            id="btn-touch-interact"
+            type="button"
+            class="pixel-btn bg-emerald-600 text-white px-5 py-4 text-xs font-pixel"
+          >
+            UNDERSØK
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL 0: STARTSKJERM / KARAKTERVELGER FOR VG1 ELEKTRO -->
+  <div
+    id="start-modal"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/92 p-3 sm:p-5 overflow-y-auto"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="start-modal-title"
+  >
+    <div class="pixel-box w-full max-w-3xl max-h-[94vh] flex flex-col overflow-hidden my-auto">
+      <div class="p-4 sm:p-5 border-b-2 border-slate-700 flex flex-wrap items-center justify-between gap-2 bg-slate-900/60">
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">VG1 ELEKTRO OG DATATEKNOLOGI</div>
+          <h2 id="start-modal-title" class="font-pixel text-xs sm:text-base text-amber-300 mt-1">8-BIT ESCAPE ROOM</h2>
+        </div>
+        <button
+          id="btn-start-view-top5"
+          type="button"
+          class="pixel-btn bg-indigo-600 text-white px-3 py-1.5 text-xs font-bold flex items-center gap-1.5"
+        >
+          <span>🏆</span>
+          <span>Se Topp 5</span>
+        </button>
+      </div>
+
+      <form id="start-game-form" class="p-4 sm:p-6 overflow-y-auto custom-scroll space-y-5" autocomplete="off">
+        <!-- Navn / Lagnavn -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+          <div class="md:col-span-2 space-y-2">
+            <label for="player-name-input" class="block text-xs sm:text-sm font-bold text-slate-100">
+              1. Skriv inn navn eller lagnavn
+            </label>
+            <input
+              id="player-name-input"
+              type="text"
+              maxlength="22"
+              required
+              placeholder="F.eks. Elektro-gutta, Lynet, Ola & Kari..."
+              class="pixel-input w-full px-3.5 py-2.5 text-sm sm:text-base"
+            />
+            <p class="text-[11px] text-slate-400">
+              Navnet vises i spillet og lagres på Topp 5-listen når dere fullfører!
+            </p>
+          </div>
+
+          <!-- Stor forhåndsvisning av valgt avatar -->
+          <div class="pixel-box-light p-3 flex items-center gap-3">
+            <canvas
+              id="avatar-preview-canvas"
+              width="72"
+              height="72"
+              class="avatar-canvas w-16 h-16 sm:w-[72px] sm:h-[72px] bg-slate-900 rounded border-2 border-slate-950 shrink-0"
+            ></canvas>
+            <div class="min-w-0">
+              <div class="text-[10px] uppercase font-bold text-amber-300">Valgt avatar</div>
+              <div id="preview-avatar-title" class="text-xs sm:text-sm font-bold text-white truncate mt-0.5">Elektriker-lærling</div>
+              <div id="preview-avatar-desc" class="text-[11px] text-slate-300 leading-snug mt-0.5">Gul hjelm, blå arbeidsbukse & verktøybelte</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Velg mellom 4 Vg1 Elektro-avatarer -->
+        <div class="space-y-2">
+          <div class="text-xs sm:text-sm font-bold text-slate-100">
+            2. Velg din yrkesfag-avatar
+          </div>
+          <div id="avatar-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+            <!-- Fylles dynamisk med de 4 Vg1 Elektro-avatarene -->
+          </div>
+        </div>
+
+        <!-- Poengregler infoboks -->
+        <div class="pixel-box-light p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200">
+          <div class="flex items-center gap-2">
+            <span class="text-base">⚡</span>
+            <span>
+              Startpoeng: <strong class="text-amber-300" id="start-rules-points">4000 p</strong> •
+              Rask tid gir høyest score (<span class="text-slate-300">-2 p/sek</span>) •
+              Hint: <span class="text-sky-300">-150 p</span> •
+              Feil kode: <span class="text-rose-300">-50 p & 10 sek tidsstraff</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-3 pt-1">
+          <button
+            id="btn-start-submit"
+            type="submit"
+            class="pixel-btn bg-emerald-600 text-white w-full sm:w-auto px-7 py-3 text-xs sm:text-sm font-pixel"
+          >
+            START OPPDRAGET ▶
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 1: Interaksjon med Oppgaveterminal eller Hint-objekt -->
+  <div
+    id="interact-modal"
+    class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 p-3 sm:p-5"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div id="interact-modal-card" class="pixel-box w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="p-3.5 sm:p-4 border-b-2 border-slate-700 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="interact-badge" class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/40">
+            TERMINAL
+          </span>
+          <h2 id="interact-title" class="font-pixel text-xs sm:text-sm text-white">Oppgaveterminal</h2>
+        </div>
+        <button
+          id="btn-close-interact"
+          type="button"
+          class="pixel-btn bg-slate-700 text-white px-3 py-1 text-xs font-bold"
+          aria-label="Lukk vindu"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div id="interact-body" class="p-4 sm:p-6 overflow-y-auto custom-scroll space-y-4">
+        <!-- Fylles dynamisk -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: TOPP 5 HIGHSCORE-LISTE -->
+  <div
+    id="leaderboard-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 p-3 sm:p-5"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="leaderboard-modal-title"
+  >
+    <div class="pixel-box w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b-2 border-slate-700 flex items-center justify-between gap-3">
+        <div>
+          <h2 id="leaderboard-modal-title" class="font-pixel text-xs sm:text-sm text-amber-300">🏆 TOPP 5 HIGHSCORE — VG1 ELEKTRO</h2>
+          <p class="text-xs text-slate-300 mt-1">De 5 beste rundene lagret på denne enheten.</p>
+        </div>
+        <button
+          id="btn-close-leaderboard"
+          type="button"
+          class="pixel-btn bg-slate-700 text-white px-3 py-1.5 text-xs font-bold"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-6 overflow-y-auto custom-scroll space-y-4">
+        <div id="modal-leaderboard-list" class="space-y-2"></div>
+
+        <div class="pixel-box-light p-3 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
+          <span>Poengberegning: 1000 p per rom − 2 p/sek − 150 p/hint − 50 p/feil svar (inkl. 10 sek tidsstraff).</span>
+          <button
+            id="btn-close-leaderboard-bottom"
+            type="button"
+            class="pixel-btn bg-slate-700 text-white px-4 py-1.5 text-xs font-bold"
+          >
+            Lukk
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Lærer-modus (kode 1234) -->
+  <div
+    id="teacher-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 p-3 sm:p-5"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="teacher-modal-title"
+  >
+    <div class="pixel-box w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b-2 border-slate-700 flex items-center justify-between gap-3">
+        <div>
+          <h2 id="teacher-modal-title" class="font-pixel text-xs sm:text-sm text-amber-300">LÆRER-MODUS — REDIGER ROM</h2>
+          <p class="text-xs text-slate-300 mt-1">Tilpass oppgaver, fasit, hint, tidsintervall, bilder og nullstill Topp 5-listen.</p>
+        </div>
+        <button
+          id="btn-close-teacher"
+          type="button"
+          class="pixel-btn bg-slate-700 text-white px-3 py-1.5 text-xs font-bold"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-6 overflow-y-auto custom-scroll flex-1">
+        <!-- Innlogging -->
+        <div id="teacher-login-view" class="space-y-4 max-w-md mx-auto py-4">
+          <div class="pixel-box-light p-3.5 text-xs sm:text-sm text-slate-200">
+            Skriv inn lærerkode for å åpne redigering (standardkode: <span class="font-pixel text-amber-300 text-xs">1234</span>).
+          </div>
+          <div>
+            <label for="teacher-code-input" class="block text-sm font-semibold text-slate-200 mb-1.5">Lærerkode</label>
+            <input
+              id="teacher-code-input"
+              type="password"
+              inputmode="numeric"
+              placeholder="Skriv kode..."
+              class="pixel-input w-full px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <p id="teacher-login-error" class="text-xs sm:text-sm text-rose-400 hidden"></p>
+          <button
+            id="btn-teacher-login"
+            type="button"
+            class="pixel-btn bg-emerald-600 text-white w-full py-2.5 text-sm font-bold"
+          >
+            Lås opp lærer-modus
+          </button>
+        </div>
+
+        <!-- Redigering -->
+        <div id="teacher-editor-view" class="hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div id="editor-room-tabs" class="flex flex-wrap gap-1.5"></div>
+            <div class="flex flex-wrap gap-2">
+              <button
+                id="btn-add-room"
+                type="button"
+                class="pixel-btn bg-sky-600 text-white px-3 py-1.5 text-xs font-bold"
+              >
+                + Nytt rom
+              </button>
+              <button
+                id="btn-restore-defaults"
+                type="button"
+                class="pixel-btn bg-slate-700 text-amber-300 px-3 py-1.5 text-xs font-semibold"
+              >
+                Tilbakestill standard
+              </button>
+            </div>
+          </div>
+
+          <div id="editor-form-container" class="space-y-4"></div>
+
+          <!-- Nullstill Topp 5 Highscore-liste -->
+          <div class="pixel-box-light p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-semibold text-amber-300">🏆 Topp 5 Highscore-liste</div>
+              <span id="teacher-leaderboard-count" class="text-[11px] text-slate-300">0 lagrede resultater på denne enheten.</span>
+            </div>
+            <button
+              id="btn-clear-leaderboard"
+              type="button"
+              class="pixel-btn bg-rose-700 text-white px-3.5 py-1.5 text-xs font-bold shrink-0"
+            >
+              Nullstill Topp 5-listen
+            </button>
+          </div>
+
+          <div class="pixel-box-light p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <label for="new-teacher-code" class="block text-xs font-semibold text-slate-200">Endre lærerkode</label>
+              <span class="text-[11px] text-slate-400">La stå uendret hvis du vil beholde nåværende kode.</span>
+            </div>
+            <input
+              id="new-teacher-code"
+              type="text"
+              class="pixel-input w-full sm:w-44 px-3 py-1.5 text-sm"
+            />
+          </div>
+
+          <p id="teacher-save-feedback" class="text-sm text-emerald-400 font-semibold hidden"></p>
+
+          <div class="flex flex-wrap justify-end gap-3 pt-2 border-t border-slate-700">
+            <button
+              id="btn-cancel-teacher"
+              type="button"
+              class="pixel-btn bg-slate-700 text-white px-4 py-2 text-sm font-semibold"
+            >
+              Lukk
+            </button>
+            <button
+              id="btn-save-teacher"
+              type="button"
+              class="pixel-btn bg-emerald-600 text-white px-5 py-2 text-sm font-bold"
+            >
+              Lagre og oppdater spill
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "escapeRoom2D_v6";
+
+    const AVATARS = [
+      {
+        id: "elektriker",
+        title: "Elektriker-lærling",
+        shortTitle: "Elektriker",
+        desc: "Gul vernehjelm, blå arbeidsbukse & verktøybelte",
+        badgeColor: "text-amber-300"
+      },
+      {
+        id: "automatiker",
+        title: "Automatiker",
+        shortTitle: "Automatiker",
+        desc: "Oransje vernedress, vernebriller & styreskap-utstyr",
+        badgeColor: "text-orange-300"
+      },
+      {
+        id: "energimontor",
+        title: "Energi-montør",
+        shortTitle: "Energi-montør",
+        desc: "Rød/gul klatrehjelm & mørkeblå jakke med refleks",
+        badgeColor: "text-yellow-300"
+      },
+      {
+        id: "dataelektroniker",
+        title: "Dataelektroniker",
+        shortTitle: "Dataelektroniker",
+        desc: "Mørk hettegenser, headset/briller & kretskort-skjorte",
+        badgeColor: "text-emerald-300"
+      }
+    ];
+
+    const DEFAULT_ROOMS = [
+      {
+        id: "room-1",
+        name: "Elektro-slusen",
+        story: "En tung jerndør blokkerer veien ut av slusen. Undersøk terminalen for å finne koden.",
+        prompt: "Finn koden som låser opp jerndøren.",
+        formatNote: "Skriv inn hele koden uten mellomrom.",
+        placeholder: "Skriv koden...",
+        visualType: "none",
+        customImageDataUrl: "",
+        answers: ["6213870"],
+        matchMode: "digits",
+        hasHints: false,
+        hint1: "",
+        hint1ImageDataUrl: "",
+        hint1DelaySeconds: 0,
+        hint2: "",
+        hint2ImageDataUrl: "",
+        hint2DelaySeconds: 0,
+        theme: "stone"
+      },
+      {
+        id: "room-2",
+        name: "Redstone-kammeret",
+        story: "En rød ledning langs gulvet mangler strøm. Undersøk terminalen, eller sjekk bokhyllen og dataskjermen hvis du trenger hint.",
+        prompt: "Hva heter det røde materialet som leder strøm og brukes til mekanismer i Minecraft?",
+        formatNote: "Skriv ett ord (små eller store bokstaver).",
+        placeholder: "Skriv svaret ditt...",
+        visualType: "redstone_circuit",
+        customImageDataUrl: "",
+        answers: ["redstone", "redstonestøv", "redstone-støv"],
+        matchMode: "text",
+        hasHints: true,
+        hint1: "Det utvinnes dypt nede i fjellet i Minecraft og lyser rødt når det aktiveres.",
+        hint1ImageDataUrl: "",
+        hint1DelaySeconds: 30,
+        hint2: "Ordet er engelsk og brukes også på norsk: r _ d s t _ n e.",
+        hint2ImageDataUrl: "",
+        hint2DelaySeconds: 60,
+        theme: "mossy"
+      },
+      {
+        id: "room-3",
+        name: "Kode-hvelvet",
+        story: "Tallrekken på hovedskjermen blinker i takt med faklene på veggen. Finn neste tall for å åpne hvelvdøren.",
+        prompt: "Hvilket tall skal stå der spørsmålstegnet er?  2 - 4 - 8 - 16 - ?",
+        formatNote: "Skriv svaret med tall.",
+        placeholder: "Skriv neste tall...",
+        visualType: "sequence_screen",
+        customImageDataUrl: "",
+        answers: ["32"],
+        matchMode: "digits",
+        hasHints: true,
+        hint1: "Se på hvordan tallet endrer seg fra ett steg til det neste — det øker ikke med det samme tallet hver gang.",
+        hint1ImageDataUrl: "",
+        hint1DelaySeconds: 30,
+        hint2: "Hvert tall dobles (ganges med 2). Hva er 16 × 2?",
+        hint2ImageDataUrl: "",
+        hint2DelaySeconds: 60,
+        theme: "deepslate"
+      },
+      {
+        id: "room-4",
+        name: "End-portalen",
+        story: "Dere har nådd det siste kammeret! Regn ut riktig X-koordinat for å aktivere portalen tilbake.",
+        prompt: "Dere starter på koordinat X = 10. Dere går 15 blokker østover (+) og deretter 7 blokker vestover (-). Hva er ny X-koordinat?",
+        formatNote: "Skriv svaret med tall.",
+        placeholder: "Skriv koordinaten...",
+        visualType: "portal_coords",
+        customImageDataUrl: "",
+        answers: ["18"],
+        matchMode: "digits",
+        hasHints: true,
+        hint1: "Start på 10 og legg til 15 først (10 + 15).",
+        hint1ImageDataUrl: "",
+        hint1DelaySeconds: 30,
+        hint2: "Ta svaret fra første steg (25) og trekk fra 7 (25 - 7).",
+        hint2ImageDataUrl: "",
+        hint2DelaySeconds: 60,
+        theme: "end"
+      }
+    ];
+
+    function createDefaultPersistedData() {
+      return {
+        rooms: JSON.parse(JSON.stringify(DEFAULT_ROOMS)),
+        teacherCode: "1234",
+        soundEnabled: true,
+        leaderboard: [],
+        lastPlayerName: "",
+        lastAvatarId: "elektriker"
+      };
+    }
+
+    let persisted = loadPersistedData();
+
+    function normalizeRoomData(r) {
+      return {
+        ...r,
+        visualType: r.visualType === "doorbell_dovre_8v" ? "none" : (r.visualType || "none"),
+        customImageDataUrl: typeof r.customImageDataUrl === "string" ? r.customImageDataUrl : "",
+        hint1ImageDataUrl: typeof r.hint1ImageDataUrl === "string" ? r.hint1ImageDataUrl : "",
+        hint2ImageDataUrl: typeof r.hint2ImageDataUrl === "string" ? r.hint2ImageDataUrl : "",
+        hint1DelaySeconds: Math.max(0, Number(r.hint1DelaySeconds) || 0),
+        hint2DelaySeconds: Math.max(0, Number(r.hint2DelaySeconds) || 0)
+      };
+    }
+
+    function loadPersistedData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY)
+          || localStorage.getItem("escapeRoom2D_v5")
+          || localStorage.getItem("escapeRoom2D_v4")
+          || localStorage.getItem("escapeRoom2D_v3")
+          || localStorage.getItem("escapeRoom2D_v2");
+        if (!raw) return createDefaultPersistedData();
+        const parsed = JSON.parse(raw);
+        const fallback = createDefaultPersistedData();
+        const rooms = Array.isArray(parsed.rooms) && parsed.rooms.length > 0
+          ? parsed.rooms.map(normalizeRoomData)
+          : fallback.rooms;
+        const leaderboard = Array.isArray(parsed.leaderboard)
+          ? parsed.leaderboard.slice(0, 5)
+          : [];
+        const validAvatar = AVATARS.some(a => a.id === parsed.lastAvatarId)
+          ? parsed.lastAvatarId
+          : "elektriker";
+        return {
+          rooms,
+          teacherCode: parsed.teacherCode || "1234",
+          soundEnabled: typeof parsed.soundEnabled === "boolean" ? parsed.soundEnabled : true,
+          leaderboard,
+          lastPlayerName: typeof parsed.lastPlayerName === "string" ? parsed.lastPlayerName : "",
+          lastAvatarId: validAvatar
+        };
+      } catch (e) {
+        return createDefaultPersistedData();
+      }
+    }
+
+    function savePersistedData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+      } catch (e) {
+        console.warn("Kunne ikke lagre til localStorage:", e);
+      }
+    }
+
+    const SoundFX = (() => {
+      let ctx = null;
+      let lastStepTime = 0;
+
+      function getCtx() {
+        if (!persisted.soundEnabled) return null;
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === "suspended") {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function tone(freq, dur, type = "square", delay = 0, vol = 0.06) {
+        try {
+          const audio = getCtx();
+          if (!audio) return;
+          const t = audio.currentTime + delay;
+          const osc = audio.createOscillator();
+          const gain = audio.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          osc.connect(gain);
+          gain.connect(audio.destination);
+          osc.start(t);
+          osc.stop(t + dur + 0.02);
+        } catch (_) {}
+      }
+
+      return {
+        step() {
+          const now = performance.now();
+          if (now - lastStepTime < 190) return;
+          lastStepTime = now;
+          tone(145 + Math.random() * 25, 0.035, "triangle", 0, 0.03);
+        },
+        open() {
+          tone(440, 0.06, "square", 0, 0.05);
+          tone(660, 0.08, "square", 0.05, 0.05);
+        },
+        hint() {
+          tone(587.33, 0.08, "triangle", 0, 0.07);
+          tone(880, 0.12, "triangle", 0.08, 0.07);
+        },
+        hintReady() {
+          tone(659.25, 0.07, "triangle", 0, 0.05);
+          tone(987.77, 0.1, "triangle", 0.07, 0.05);
+        },
+        wrong() {
+          tone(190, 0.13, "sawtooth", 0, 0.07);
+          tone(140, 0.2, "sawtooth", 0.12, 0.07);
+        },
+        tick() {
+          tone(330, 0.04, "sine", 0, 0.025);
+        },
+        unlock() {
+          tone(523.25, 0.08, "square", 0, 0.07);
+          tone(659.25, 0.08, "square", 0.08, 0.07);
+          tone(783.99, 0.08, "square", 0.16, 0.07);
+          tone(1046.5, 0.2, "square", 0.24, 0.08);
+        },
+        nextRoom() {
+          tone(392, 0.07, "square", 0, 0.06);
+          tone(523.25, 0.12, "square", 0.07, 0.06);
+        },
+        victory() {
+          const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+          const delays = [0, 0.1, 0.2, 0.3, 0.45, 0.56];
+          notes.forEach((n, i) => tone(n, i === notes.length - 1 ? 0.3 : 0.09, "square", delays[i], 0.08));
+        }
+      };
+    })();
+
+    const WORLD_W = 800;
+    const WORLD_H = 500;
+    const TILE = 50;
+
+    const POINTS_PER_ROOM = 1000;
+    const PENALTY_PER_SECOND = 2;
+    const PENALTY_PER_HINT = 150;
+    const PENALTY_PER_WRONG = 50;
+    const WRONG_ANSWER_LOCKOUT_SECONDS = 10;
+    const MIN_POINTS_PER_ROOM = 100;
+
+    const gameSession = {
+      started: false,
+      playerName: persisted.lastPlayerName || "Vg1 Elektro",
+      avatarId: persisted.lastAvatarId || "elektriker",
+      currentRoomIndex: 0,
+      solvedRoomIds: new Set(),
+      revealedHints: {},
+      announcedHints: {},
+      hintsUsedCount: 0,
+      wrongAttemptsCount: 0,
+      elapsedSeconds: 0,
+      roomElapsedSeconds: 0,
+      timerRunning: false,
+      completed: false,
+      modalOpen: false,
+      activeHintModal: null,
+      penaltyRemainingSeconds: 0,
+      penaltyTimerId: null
+    };
+
+    const player = {
+      x: 130,
+      y: 250,
+      w: 28,
+      h: 28,
+      speed: 220,
+      dir: "right",
+      walkTimer: 0,
+      isMoving: false
+    };
+
+    const keys = {
+      up: false,
+      down: false,
+      left: false,
+      right: false
+    };
+
+    function isPenaltyActive() {
+      return gameSession.penaltyRemainingSeconds > 0;
+    }
+
+    function clearPenaltyLockout() {
+      if (gameSession.penaltyTimerId) {
+        clearInterval(gameSession.penaltyTimerId);
+        gameSession.penaltyTimerId = null;
+      }
+      gameSession.penaltyRemainingSeconds = 0;
+
+      const closeBtn = document.getElementById("btn-close-interact");
+      if (closeBtn) closeBtn.disabled = false;
+
+      const resetBtn = document.getElementById("btn-reset");
+      if (resetBtn) resetBtn.disabled = false;
+    }
+
+    function startWrongAnswerPenalty(onTick, onComplete) {
+      clearPenaltyLockout();
+      gameSession.penaltyRemainingSeconds = WRONG_ANSWER_LOCKOUT_SECONDS;
+      keys.up = keys.down = keys.left = keys.right = false;
+      player.isMoving = false;
+
+      const closeBtn = document.getElementById("btn-close-interact");
+      if (closeBtn) closeBtn.disabled = true;
+
+      const resetBtn = document.getElementById("btn-reset");
+      if (resetBtn) resetBtn.disabled = true;
+
+      if (typeof onTick === "function") {
+        onTick(gameSession.penaltyRemainingSeconds);
+      }
+
+      gameSession.penaltyTimerId = setInterval(() => {
+        gameSession.penaltyRemainingSeconds -= 1;
+
+        if (gameSession.penaltyRemainingSeconds > 0) {
+          SoundFX.tick();
+          if (typeof onTick === "function") {
+            onTick(gameSession.penaltyRemainingSeconds);
+          }
+        } else {
+          clearPenaltyLockout();
+          if (typeof onComplete === "function") {
+            onComplete();
+          }
+        }
+      }, 1000);
+    }
+
+    function calculateCurrentScore() {
+      const numRooms = Math.max(1, persisted.rooms.length);
+      const baseScore = numRooms * POINTS_PER_ROOM;
+      const minScore = numRooms * MIN_POINTS_PER_ROOM;
+      const deductions =
+        gameSession.elapsedSeconds * PENALTY_PER_SECOND +
+        gameSession.hintsUsedCount * PENALTY_PER_HINT +
+        gameSession.wrongAttemptsCount * PENALTY_PER_WRONG;
+
+      return Math.max(minScore, Math.round(baseScore - deductions));
+    }
+
+    function showFloatingScoreChange(text, isPositive = false) {
+      const container = document.getElementById("score-delta-container");
+      if (!container) return;
+      const badge = document.createElement("div");
+      badge.className = `animate-float-score font-pixel text-[10px] px-2 py-1 rounded border whitespace-nowrap shadow-md ${
+        isPositive
+          ? "bg-emerald-950/95 border-emerald-400 text-emerald-300"
+          : "bg-rose-950/95 border-rose-400 text-rose-300"
+      }`;
+      badge.textContent = text;
+      container.appendChild(badge);
+      setTimeout(() => {
+        badge.remove();
+      }, 1400);
+    }
+
+    function drawAvatarSprite(targetCtx, avatarId, cx, cy, options = {}) {
+      const {
+        dir = "down",
+        legSwing = 0,
+        showShadow = false,
+        shadowY = cy + 11,
+        scale = 1
+      } = options;
+
+      targetCtx.save();
+      targetCtx.translate(cx, cy);
+      targetCtx.scale(scale, scale);
+
+      if (showShadow) {
+        targetCtx.fillStyle = "rgba(0, 0, 0, 0.35)";
+        targetCtx.fillRect(-12, (shadowY - cy), 24, 6);
+      }
+
+      if (avatarId === "elektriker") {
+        targetCtx.fillStyle = "#1d4ed8";
+        targetCtx.fillRect(-9, 4 + legSwing * 0.4, 7, 10);
+        targetCtx.fillRect(2, 4 - legSwing * 0.4, 7, 10);
+        targetCtx.fillStyle = "#0f172a";
+        targetCtx.fillRect(-9, 12 + legSwing * 0.4, 7, 3);
+        targetCtx.fillRect(2, 12 - legSwing * 0.4, 7, 3);
+
+        targetCtx.fillStyle = "#2563eb";
+        targetCtx.fillRect(-11, -8, 22, 13);
+        targetCtx.fillStyle = "#93c5fd";
+        targetCtx.fillRect(-3, -8, 6, 8);
+        targetCtx.strokeStyle = "#090c12";
+        targetCtx.lineWidth = 2;
+        targetCtx.strokeRect(-11, -8, 22, 13);
+
+        targetCtx.fillStyle = "#78350f";
+        targetCtx.fillRect(-11, 2, 22, 4);
+        targetCtx.fillStyle = "#fbbf24";
+        targetCtx.fillRect(-2, 2, 4, 4);
+        targetCtx.fillStyle = "#ef4444";
+        targetCtx.fillRect(7, 1, 3, 5);
+
+        targetCtx.fillStyle = "#fdba74";
+        targetCtx.fillRect(-10, -21, 20, 14);
+        targetCtx.strokeStyle = "#090c12";
+        targetCtx.strokeRect(-10, -21, 20, 14);
+
+        targetCtx.fillStyle = "#facc15";
+        targetCtx.fillRect(-11, -26, 22, 7);
+        targetCtx.fillStyle = "#eab308";
+        targetCtx.fillRect(-12, -21, 24, 3);
+        targetCtx.strokeStyle = "#090c12";
+        targetCtx.strokeRect(-11, -26, 22, 7);
+      } else if (avatarId === "automatiker") {
+        targetCtx.fillStyle = "#ea580c";
+        targetCtx.fillRect(-9, 4 + legSwing * 0.4, 7, 10);
+        targetCtx.fillRect(2, 4 - legSwing * 0.4, 7, 10);
+        targetCtx.fillStyle = "#1e293b";
+        targetCtx.fillRect(-9, 7 + legSwing * 0.4, 7, 4);
+        targetCtx.fillRect(2, 7 - legSwing * 0.4, 7, 4);
+
+        targetCtx.fillStyle = "#f97316";
+        targetCtx.fillRect(-11, -8, 22, 13);
+        targetCtx.fillStyle = "#1e293b";
+        targetCtx.fillRect(-11, -8, 6, 4);
+        targetCtx.fillRect(5, -8, 6, 4);
+        targetCtx.fillStyle = "#e2e8f0";
+        targetCtx.fillRect(-10, -1, 20, 2);
+        targetCtx.strokeStyle = "#090c12";
+        targetCtx.lineWidth = 2;
+        targetCtx.strokeRect(-11, -8, 22, 13);
+
+        targetCtx.fillStyle = "#fdba74";
+        targetCtx.fillRect(-10, -21, 20, 14);
+        targetCtx.strokeStyle = "#090c12";
+        targetCtx.strokeRect(-10, -21, 20, 14);
+
+        targetCtx.fillStyle = "#334155";
+        targetCtx.fillRect(-10, -24, 20, 5);
+
+        targetCtx.fillStyle = "#0f172a";
+        targetCtx.fillRect(-10, -17, 20, 6);
+        targetCtx.fillStyle = "#38bdf8";
+        targetCtx.fillRect(-8, -16, 7, 4);
+        targetCtx.fillRect(1, -16, 7, 4);
+      } else if (avatarId === "energimontor") {
+        targetCtx.fillStyle = "#1e3a8a";
+        targetCtx.fillRect(-9, 4 + legSwing * 0.4, 7, 10);
+        targetCtx.fillRect(2, 4 - legSwing * 0.4, 7, 10);
+        targetCtx.fillStyle = "#facc15";
+        targetCtx.fillRect(-9, 9 + legSwing * 0.4, 7, 2);
+        targetCtx.fillRect(2, 9 - legSwing * 0.4, 7, 2);
+
+        targetCtx.fillStyle = "#172554";
+        targetCtx.fillRect(-11, -8, 22, 13);
+        targetCtx.fillStyle = "#fde047";
+        targetCtx.fillRect(-10, -3, 20, 2);
+        targetCtx.fillRect(-10, 1, 20, 2);
+        targetCtx.fillRect(-7, -8, 2, 13);
+        targetCtx.fillRect(5, -8, 2, 13);
+        targetCtx.strokeStyle = "#090c12";
+        targetCtx.lineWidth = 2;
+        targetCtx.strokeRect(-11, -8, 22, 13);
+
+        targetCtx.fillStyle = "#fdba74";
+        targetCtx.fillRect(-10, -21, 20, 14);
+        targetCtx.strokeStyle = "#090c12";
+        targetCtx.strokeRect(-10, -21, 20, 14);
+
+        targetCtx.fillStyle = "#dc2626";
+        targetCtx.fillRect(-11, -26, 22, 7);
+        targetCtx.fillStyle = "#facc15";
+        targetCtx.fillRect(-4, -26, 8, 7);
+        targetCtx.strokeStyle = "#090c12";
+        targetCtx.strokeRect(-11, -26, 22, 7);
+        targetCtx.fillStyle = "#1e293b";
+        targetCtx.fillRect(-9, -19, 2, 6);
+        targetCtx.fillRect(7, -19, 2, 6);
+      } else {
+        targetCtx.fillStyle = "#1e293b";
+        targetCtx.fillRect(-9, 4 + legSwing * 0.4, 7, 10);
+        targetCtx.fillRect(2, 4 - legSwing * 0.4, 7, 10);
+
+        targetCtx.fillStyle = "#0f172a";
+        targetCtx.fillRect(-11, -8, 22, 13);
+        targetCtx.fillStyle = "#10b981";
+        targetCtx.fillRect(-5, -8, 10, 12);
+        targetCtx.fillStyle = "#22d3ee";
+        targetCtx.fillRect(-3, -5, 6, 2);
+        targetCtx.fillRect(-2, -1, 4, 2);
+        targetCtx.strokeStyle = "#090c12";
+        targetCtx.lineWidth = 2;
+        targetCtx.strokeRect(-11, -8, 22, 13);
+
+        targetCtx.fillStyle = "#fdba74";
+        targetCtx.fillRect(-10, -21, 20, 14);
+        targetCtx.strokeStyle = "#090c12";
+        targetCtx.strokeRect(-10, -21, 20, 14);
+
+        targetCtx.fillStyle = "#1e1b4b";
+        targetCtx.fillRect(-10, -24, 20, 5);
+
+        targetCtx.fillStyle = "#334155";
+        targetCtx.fillRect(-12, -24, 24, 3);
+        targetCtx.fillRect(-13, -19, 4, 8);
+        targetCtx.fillRect(9, -19, 4, 8);
+        targetCtx.fillStyle = "#22d3ee";
+        targetCtx.fillRect(-12, -17, 2, 4);
+        targetCtx.fillRect(10, -17, 2, 4);
+      }
+
+      if (avatarId !== "automatiker") {
+        targetCtx.fillStyle = "#0f172a";
+        if (dir === "left") {
+          targetCtx.fillRect(-8, -14, 3, 3);
+        } else if (dir === "right") {
+          targetCtx.fillRect(5, -14, 3, 3);
+        } else if (dir === "down") {
+          targetCtx.fillRect(-6, -14, 3, 3);
+          targetCtx.fillRect(3, -14, 3, 3);
+        }
+      }
+
+      targetCtx.restore();
+    }
+
+    function renderMiniAvatarToCanvas(canvasEl, avatarId, scale = 1.55) {
+      if (!canvasEl) return;
+      const c = canvasEl.getContext("2d");
+      c.clearRect(0, 0, canvasEl.width, canvasEl.height);
+      drawAvatarSprite(c, avatarId, canvasEl.width / 2, canvasEl.height / 2 + 8, {
+        dir: "down",
+        legSwing: 0,
+        showShadow: false,
+        scale
+      });
+    }
+
+    function hasHintContent(room, hintNumber) {
+      if (!room) return false;
+      const text = hintNumber === 1 ? room.hint1 : room.hint2;
+      const img = hintNumber === 1 ? room.hint1ImageDataUrl : room.hint2ImageDataUrl;
+      return Boolean((text && text.trim().length > 0) || (img && img.trim().length > 0));
+    }
+
+    function getHintRemainingSeconds(room, hintNumber) {
+      const delay = hintNumber === 1
+        ? (Number(room.hint1DelaySeconds) || 0)
+        : (Number(room.hint2DelaySeconds) || 0);
+      return Math.max(0, delay - gameSession.roomElapsedSeconds);
+    }
+
+    function isHintUnlocked(room, hintNumber) {
+      return getHintRemainingSeconds(room, hintNumber) <= 0;
+    }
+
+    function getRoomLayout(room) {
+      const isSolved = gameSession.solvedRoomIds.has(room.id);
+      const objects = [];
+
+      objects.push({
+        id: "exit-door",
+        type: "door",
+        label: isSolved ? "Åpen dør (Gå gjennom)" : "Låst jerndør",
+        x: 748,
+        y: 200,
+        w: 44,
+        h: 100,
+        solid: !isSolved,
+        interactRange: 62
+      });
+
+      objects.push({
+        id: "terminal",
+        type: "terminal",
+        label: "Oppgaveterminal",
+        x: 365,
+        y: 215,
+        w: 70,
+        h: 70,
+        solid: true,
+        interactRange: 64
+      });
+
+      if (room.hasHints) {
+        if (hasHintContent(room, 1)) {
+          const rem1 = getHintRemainingSeconds(room, 1);
+          objects.push({
+            id: "hint-1",
+            type: "hint1",
+            label: rem1 > 0 ? `Hint 1 (Låses opp om ${formatTime(rem1)})` : "Hint 1 (Bokhylle)",
+            locked: rem1 > 0,
+            remainingSeconds: rem1,
+            x: 210,
+            y: 66,
+            w: 84,
+            h: 46,
+            solid: true,
+            interactRange: 64
+          });
+        }
+        if (hasHintContent(room, 2)) {
+          const rem2 = getHintRemainingSeconds(room, 2);
+          objects.push({
+            id: "hint-2",
+            type: "hint2",
+            label: rem2 > 0 ? `Hint 2 (Låses opp om ${formatTime(rem2)})` : "Hint 2 (Dataskjerm)",
+            locked: rem2 > 0,
+            remainingSeconds: rem2,
+            x: 505,
+            y: 66,
+            w: 84,
+            h: 46,
+            solid: true,
+            interactRange: 64
+          });
+        }
+      }
+
+      objects.push(
+        { id: "pillar-tl", type: "crate", label: "", x: 75, y: 75, w: 46, h: 46, solid: true, interactRange: 0 },
+        { id: "pillar-bl", type: "crate", label: "", x: 75, y: 379, w: 46, h: 46, solid: true, interactRange: 0 }
+      );
+
+      return objects;
+    }
+
+    function placePlayerAtEntrance() {
+      player.x = 115;
+      player.y = 250;
+      player.dir = "right";
+      player.isMoving = false;
+    }
+
+    function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+      return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+    }
+
+    function canMoveTo(nextX, nextY, objects) {
+      const halfW = player.w / 2;
+      const halfH = player.h / 2;
+      const left = nextX - halfW;
+      const top = nextY - halfH;
+
+      const room = persisted.rooms[gameSession.currentRoomIndex];
+      const isSolved = room && gameSession.solvedRoomIds.has(room.id);
+
+      if (left < 54 || top < 54 || top + player.h > WORLD_H - 54) {
+        return false;
+      }
+
+      if (left + player.w > WORLD_W - 54) {
+        if (isSolved && top >= 200 && top + player.h <= 300) {
+          if (left + player.w > WORLD_W - 16) return false;
+        } else {
+          return false;
+        }
+      }
+
+      for (const obj of objects) {
+        if (!obj.solid) continue;
+        if (rectsOverlap(left, top, player.w, player.h, obj.x, obj.y, obj.w, obj.h)) {
+          return false;
+        }
+      }
+
+      return true;
+    }
+
+    function findNearestInteractable(objects) {
+      let best = null;
+      let bestDist = Infinity;
+
+      for (const obj of objects) {
+        if (!obj.interactRange || obj.interactRange <= 0) continue;
+        const cx = obj.x + obj.w / 2;
+        const cy = obj.y + obj.h / 2;
+        const dist = Math.hypot(player.x - cx, player.y - cy);
+        if (dist <= obj.interactRange + Math.max(obj.w, obj.h) * 0.35 && dist < bestDist) {
+          best = obj;
+          bestDist = dist;
+        }
+      }
+      return best;
+    }
+
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const THEME_PALETTES = {
+      stone: {
+        floorA: "#2b3240",
+        floorB: "#252b38",
+        floorLine: "#1c212c",
+        wallTop: "#4b5563",
+        wallFront: "#374151",
+        wallBorder: "#111827"
+      },
+      mossy: {
+        floorA: "#283633",
+        floorB: "#222e2c",
+        floorLine: "#182220",
+        wallTop: "#3f574c",
+        wallFront: "#2c3e36",
+        wallBorder: "#101916"
+      },
+      deepslate: {
+        floorA: "#252836",
+        floorB: "#1f222e",
+        floorLine: "#151721",
+        wallTop: "#434861",
+        wallFront: "#2e3245",
+        wallBorder: "#0d0f17"
+      },
+      end: {
+        floorA: "#332d42",
+        floorB: "#2b2638",
+        floorLine: "#1d1926",
+        wallTop: "#584c73",
+        wallFront: "#3d3452",
+        wallBorder: "#130f1c"
+      }
+    };
+
+    function drawRoomScene(timeMs) {
+      const room = persisted.rooms[gameSession.currentRoomIndex] || persisted.rooms[0];
+      const palette = THEME_PALETTES[room.theme] || THEME_PALETTES.stone;
+      const isSolved = gameSession.solvedRoomIds.has(room.id);
+      const objects = getRoomLayout(room);
+
+      ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+
+      for (let row = 0; row < 10; row++) {
+        for (let col = 0; col < 16; col++) {
+          const x = col * TILE;
+          const y = row * TILE;
+          ctx.fillStyle = (row + col) % 2 === 0 ? palette.floorA : palette.floorB;
+          ctx.fillRect(x, y, TILE, TILE);
+          ctx.strokeStyle = palette.floorLine;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+        }
+      }
+
+      drawRedstoneLine(isSolved, timeMs);
+      drawWalls(palette, isSolved);
+
+      drawTorch(165, 28, timeMs);
+      drawTorch(635, 28, timeMs + 400);
+      drawTorch(165, 472, timeMs + 200);
+      drawTorch(635, 472, timeMs + 650);
+
+      for (const obj of objects) {
+        drawRoomObject(obj, isSolved, room, timeMs);
+      }
+
+      drawPlayerCharacter(timeMs);
+
+      const nearObj = findNearestInteractable(objects);
+      if (nearObj && !gameSession.modalOpen && !gameSession.completed && gameSession.started && !isPenaltyActive()) {
+        drawInteractionPrompt(nearObj);
+      }
+    }
+
+    function drawRedstoneLine(active, timeMs) {
+      const pulse = active ? 0.75 + 0.25 * Math.sin(timeMs / 140) : 1;
+      ctx.save();
+      ctx.fillStyle = "#141821";
+      ctx.fillRect(435, 244, 315, 12);
+
+      ctx.fillStyle = active
+        ? `rgba(239, 68, 68, ${pulse})`
+        : "#5c1d24";
+      ctx.fillRect(438, 247, 310, 6);
+
+      if (active) {
+        const sparkX = 445 + ((timeMs / 4) % 295);
+        ctx.fillStyle = "#fca5a5";
+        ctx.fillRect(sparkX, 246, 8, 8);
+      }
+      ctx.restore();
+    }
+
+    function drawWalls(palette, isSolved) {
+      ctx.fillStyle = palette.wallFront;
+      ctx.fillRect(0, 0, WORLD_W, 50);
+      ctx.fillRect(0, WORLD_H - 50, WORLD_W, 50);
+      ctx.fillRect(0, 0, 50, WORLD_H);
+
+      ctx.fillRect(WORLD_W - 50, 0, 50, 200);
+      ctx.fillRect(WORLD_W - 50, 300, 50, 200);
+
+      ctx.fillStyle = palette.wallTop;
+      ctx.fillRect(4, 4, WORLD_W - 8, 34);
+      ctx.fillRect(4, WORLD_H - 46, WORLD_W - 8, 34);
+      ctx.fillRect(4, 4, 38, WORLD_H - 8);
+      ctx.fillRect(WORLD_W - 46, 4, 38, 192);
+      ctx.fillRect(WORLD_W - 46, 304, 38, 192);
+
+      ctx.strokeStyle = palette.wallBorder;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, WORLD_W - 3, WORLD_H - 3);
+
+      ctx.fillStyle = "#1f2937";
+      ctx.fillRect(WORLD_W - 54, 192, 54, 116);
+
+      ctx.fillStyle = isSolved ? "#22c55e" : "#ef4444";
+      ctx.fillRect(WORLD_W - 44, 174, 24, 14);
+      ctx.strokeStyle = "#090c12";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(WORLD_W - 44, 174, 24, 14);
+    }
+
+    function drawTorch(x, y, timeMs) {
+      const flicker = Math.sin(timeMs / 95) * 2;
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(x - 4, y - 4, 8, 14);
+      ctx.fillStyle = "#f97316";
+      ctx.fillRect(x - 6, y - 13 - flicker * 0.4, 12, 10);
+      ctx.fillStyle = "#fde047";
+      ctx.fillRect(x - 3, y - 10 - flicker * 0.3, 6, 6);
+    }
+
+    function drawHintCountdownBadge(obj) {
+      const text = `🔒 ${formatTime(obj.remainingSeconds)}`;
+      ctx.font = "bold 11px Inter, sans-serif";
+      const w = ctx.measureText(text).width + 12;
+      const h = 20;
+      const bx = obj.x + obj.w / 2 - w / 2;
+      const by = obj.y + obj.h + 4;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      ctx.fillRect(bx, by, w, h);
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bx, by, w, h);
+
+      ctx.fillStyle = "#fca5a5";
+      ctx.textAlign = "center";
+      ctx.fillText(text, bx + w / 2, by + 14);
+    }
+
+    function drawRoomObject(obj, isSolved, room, timeMs) {
+      if (obj.type === "door") {
+        if (!isSolved) {
+          ctx.fillStyle = "#94a3b8";
+          ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+
+          ctx.fillStyle = "#334155";
+          ctx.fillRect(obj.x + 10, obj.y + 14, 22, 16);
+          ctx.fillRect(obj.x + 10, obj.y + 42, 22, 16);
+          ctx.fillRect(obj.x + 10, obj.y + 70, 22, 16);
+
+          ctx.fillStyle = "#ef4444";
+          ctx.fillRect(obj.x + 6, obj.y + 45, 8, 10);
+        } else {
+          const glow = 0.6 + 0.3 * Math.sin(timeMs / 160);
+          ctx.fillStyle = `rgba(34, 197, 94, ${glow})`;
+          ctx.fillRect(obj.x + 4, obj.y + 4, obj.w - 4, obj.h - 8);
+          ctx.fillStyle = "#86efac";
+          ctx.font = "bold 11px 'Press Start 2P', monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("UT", obj.x + 24, obj.y + 55);
+        }
+        return;
+      }
+
+      if (obj.type === "terminal") {
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
+        ctx.strokeStyle = "#090c12";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+
+        ctx.fillStyle = isSolved ? "#064e3b" : "#0c4a6e";
+        ctx.fillRect(obj.x + 10, obj.y + 10, obj.w - 20, obj.h - 24);
+
+        ctx.fillStyle = isSolved ? "#4ade80" : "#38bdf8";
+        ctx.fillRect(obj.x + 18, obj.y + 18, 34, 6);
+        ctx.fillRect(obj.x + 18, obj.y + 29, 22, 6);
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(obj.x + 14, obj.y + obj.h - 10, obj.w - 28, 5);
+        return;
+      }
+
+      if (obj.type === "hint1") {
+        const opened = gameSession.revealedHints[room.id]?.h1;
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
+        ctx.strokeStyle = "#090c12";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+
+        const bookColors = ["#ef4444", "#3b82f6", "#22c55e", "#eab308", "#a855f7", "#f97316"];
+        for (let i = 0; i < 6; i++) {
+          ctx.fillStyle = bookColors[i % bookColors.length];
+          ctx.fillRect(obj.x + 8 + i * 11, obj.y + 8, 8, 13);
+          ctx.fillStyle = bookColors[(i + 2) % bookColors.length];
+          ctx.fillRect(obj.x + 8 + i * 11, obj.y + 25, 8, 13);
+        }
+
+        ctx.fillStyle = obj.locked ? "#ef4444" : (opened ? "#4ade80" : "#fbbf24");
+        ctx.fillRect(obj.x + obj.w - 14, obj.y - 6, 10, 10);
+
+        if (obj.locked) {
+          drawHintCountdownBadge(obj);
+        }
+        return;
+      }
+
+      if (obj.type === "hint2") {
+        const opened = gameSession.revealedHints[room.id]?.h2;
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
+        ctx.strokeStyle = "#090c12";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+
+        ctx.fillStyle = "#1e1b4b";
+        ctx.fillRect(obj.x + 10, obj.y + 8, obj.w - 20, 24);
+        ctx.fillStyle = obj.locked ? "#f87171" : "#c084fc";
+        ctx.fillRect(obj.x + 16, obj.y + 14, 28, 4);
+        ctx.fillRect(obj.x + 16, obj.y + 22, 42, 4);
+
+        ctx.fillStyle = obj.locked ? "#ef4444" : (opened ? "#4ade80" : "#fbbf24");
+        ctx.fillRect(obj.x + obj.w - 14, obj.y - 6, 10, 10);
+
+        if (obj.locked) {
+          drawHintCountdownBadge(obj);
+        }
+        return;
+      }
+
+      if (obj.type === "crate") {
+        ctx.fillStyle = "#92400e";
+        ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
+        ctx.strokeStyle = "#090c12";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(obj.x + 6, obj.y + 6, obj.w - 12, obj.h - 12);
+        ctx.beginPath();
+        ctx.moveTo(obj.x + 6, obj.y + 6);
+        ctx.lineTo(obj.x + obj.w - 6, obj.y + obj.h - 6);
+        ctx.stroke();
+      }
+    }
+
+    function drawPlayerCharacter(timeMs) {
+      const frozen = isPenaltyActive();
+      const bob = !frozen && player.isMoving ? Math.sin(timeMs / 75) * 2.5 : 0;
+      const legSwing = !frozen && player.isMoving ? Math.sin(timeMs / 75) * 4 : 0;
+      const cx = Math.round(player.x);
+      const cy = Math.round(player.y + bob);
+
+      drawAvatarSprite(ctx, gameSession.avatarId, cx, cy, {
+        dir: player.dir,
+        legSwing,
+        showShadow: true,
+        shadowY: player.y + 11,
+        scale: 1
+      });
+
+      if (frozen) {
+        const badgeText = `⏳ LÅST: ${gameSession.penaltyRemainingSeconds}s`;
+        ctx.font = "bold 11px Inter, sans-serif";
+        const bw = ctx.measureText(badgeText).width + 14;
+        const bh = 22;
+        const bx = cx - bw / 2;
+        const by = cy - 48;
+
+        ctx.fillStyle = "rgba(127, 29, 29, 0.95)";
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = "#f87171";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, bw, bh);
+
+        ctx.fillStyle = "#fecaca";
+        ctx.textAlign = "center";
+        ctx.fillText(badgeText, cx, by + 15);
+      }
+    }
+
+    function drawInteractionPrompt(obj) {
+      const text = `${obj.label} [E]`;
+      ctx.font = "bold 12px Inter, sans-serif";
+      const metrics = ctx.measureText(text);
+      const boxW = metrics.width + 20;
+      const boxH = 26;
+      const bx = Math.max(10, Math.min(WORLD_W - boxW - 10, obj.x + obj.w / 2 - boxW / 2));
+      const by = Math.max(8, obj.y - 34);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = obj.locked ? "#f87171" : "#fbbf24";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      ctx.fillStyle = obj.locked ? "#fecaca" : "#fef08a";
+      ctx.textAlign = "center";
+      ctx.fillText(text, bx + boxW / 2, by + 17);
+    }
+
+    let lastFrameTime = performance.now();
+
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      if (gameSession.started && !gameSession.completed && !gameSession.modalOpen && !isPenaltyActive()) {
+        updatePlayer(dt);
+      } else {
+        player.isMoving = false;
+      }
+
+      drawRoomScene(now);
+      requestAnimationFrame(gameLoop);
+    }
+
+    function updatePlayer(dt) {
+      if (isPenaltyActive()) {
+        player.isMoving = false;
+        return;
+      }
+
+      const room = persisted.rooms[gameSession.currentRoomIndex];
+      if (!room) return;
+      const objects = getRoomLayout(room);
+
+      let vx = 0;
+      let vy = 0;
+      if (keys.up) vy -= 1;
+      if (keys.down) vy += 1;
+      if (keys.left) vx -= 1;
+      if (keys.right) vx += 1;
+
+      if (vx !== 0 || vy !== 0) {
+        const len = Math.hypot(vx, vy);
+        vx /= len;
+        vy /= len;
+
+        if (Math.abs(vx) > Math.abs(vy)) {
+          player.dir = vx < 0 ? "left" : "right";
+        } else {
+          player.dir = vy < 0 ? "up" : "down";
+        }
+
+        const nextX = player.x + vx * player.speed * dt;
+        const nextY = player.y + vy * player.speed * dt;
+
+        if (canMoveTo(nextX, player.y, objects)) {
+          player.x = nextX;
+        }
+        if (canMoveTo(player.x, nextY, objects)) {
+          player.y = nextY;
+        }
+
+        player.isMoving = true;
+        SoundFX.step();
+      } else {
+        player.isMoving = false;
+      }
+
+      const isSolved = gameSession.solvedRoomIds.has(room.id);
+      if (isSolved && player.x >= WORLD_W - 58 && player.y >= 200 && player.y <= 300) {
+        advanceToNextRoom();
+      }
+    }
+
+    function advanceToNextRoom() {
+      if (gameSession.currentRoomIndex < persisted.rooms.length - 1) {
+        gameSession.currentRoomIndex += 1;
+        gameSession.roomElapsedSeconds = 0;
+        placePlayerAtEntrance();
+        SoundFX.nextRoom();
+        updateHUD();
+      } else {
+        gameSession.completed = true;
+        gameSession.timerRunning = false;
+        SoundFX.victory();
+        const finalScore = calculateCurrentScore();
+        const rank = recordLeaderboardEntry(finalScore);
+        updateHUD();
+        showVictoryScreen(finalScore, rank);
+      }
+    }
+
+    function recordLeaderboardEntry(finalScore) {
+      const entryId = "run-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+      const entry = {
+        id: entryId,
+        name: gameSession.playerName || "Vg1 Elektro",
+        avatarId: gameSession.avatarId || "elektriker",
+        score: finalScore,
+        timeSeconds: gameSession.elapsedSeconds,
+        hints: gameSession.hintsUsedCount,
+        wrong: gameSession.wrongAttemptsCount,
+        date: new Date().toLocaleDateString("nb-NO", { day: "2-digit", month: "2-digit" })
+      };
+
+      const combined = [...(persisted.leaderboard || []), entry];
+      combined.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.timeSeconds - b.timeSeconds;
+      });
+
+      const top5 = combined.slice(0, 5);
+      persisted.leaderboard = top5;
+      savePersistedData();
+
+      const rankIndex = top5.findIndex(item => item.id === entryId);
+      return rankIndex >= 0 ? rankIndex + 1 : null;
+    }
+
+    function renderLeaderboardHTML(highlightRank = null) {
+      const list = persisted.leaderboard || [];
+      if (list.length === 0) {
+        return `
+          <div class="text-center py-6 px-3 text-xs sm:text-sm text-slate-400">
+            Ingen registrerte runder ennå. Fullfør alle rommene for å bli den første på Topp 5-listen!
+          </div>
+        `;
+      }
+
+      const medals = ["🥇", "🥈", "🥉", "4.", "5."];
+      return list.map((item, idx) => {
+        const rank = idx + 1;
+        const isCurrent = highlightRank === rank;
+        const avatarObj = AVATARS.find(a => a.id === item.avatarId) || AVATARS[0];
+        const rowStyle = isCurrent
+          ? "bg-amber-500/20 border-amber-400"
+          : idx === 0
+            ? "bg-slate-800/90 border-amber-500/50"
+            : "bg-slate-900/75 border-slate-700/80";
+
+        return `
+          <div class="flex items-center justify-between gap-2.5 px-3 py-2 rounded border ${rowStyle}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="font-pixel text-xs w-6 text-center shrink-0 ${idx === 0 ? "text-amber-300" : "text-slate-300"}">
+                ${medals[idx] || rank + "."}
+              </span>
+              <canvas
+                data-lb-avatar="${escapeHtml(item.avatarId)}"
+                width="34"
+                height="34"
+                class="avatar-canvas w-8 h-8 bg-slate-950 rounded border border-slate-700 shrink-0"
+              ></canvas>
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-bold text-white truncate">
+                  ${escapeHtml(item.name)}
+                  ${isCurrent ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-300">DERE!</span>' : ""}
+                </div>
+                <div class="text-[11px] text-slate-400 truncate">
+                  ${escapeHtml(avatarObj.shortTitle)} • Tid: ${formatTime(item.timeSeconds)} • Hint: ${item.hints}
+                </div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-pixel text-xs sm:text-sm text-amber-300">${item.score} p</div>
+              <div class="text-[10px] text-slate-400">${escapeHtml(item.date || "")}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function hydrateLeaderboardCanvases(containerEl) {
+      if (!containerEl) return;
+      containerEl.querySelectorAll("canvas[data-lb-avatar]").forEach((c) => {
+        const avId = c.getAttribute("data-lb-avatar") || "elektriker";
+        renderMiniAvatarToCanvas(c, avId, 1.15);
+      });
+    }
+
+    function openLeaderboardModal() {
+      if (isPenaltyActive()) return;
+      SoundFX.open();
+      gameSession.modalOpen = true;
+      keys.up = keys.down = keys.left = keys.right = false;
+
+      const listEl = document.getElementById("modal-leaderboard-list");
+      listEl.innerHTML = renderLeaderboardHTML(null);
+      hydrateLeaderboardCanvases(listEl);
+
+      const modal = document.getElementById("leaderboard-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeLeaderboardModal() {
+      const modal = document.getElementById("leaderboard-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      const startModal = document.getElementById("start-modal");
+      if (startModal && startModal.style.display !== "none" && !startModal.classList.contains("hidden")) {
+        gameSession.modalOpen = true;
+      } else {
+        gameSession.modalOpen = false;
+      }
+    }
+
+    let selectedAvatarDraft = persisted.lastAvatarId || "elektriker";
+
+    function openStartModal() {
+      clearPenaltyLockout();
+      gameSession.started = false;
+      gameSession.timerRunning = false;
+      gameSession.modalOpen = true;
+      keys.up = keys.down = keys.left = keys.right = false;
+
+      selectedAvatarDraft = gameSession.avatarId || persisted.lastAvatarId || "elektriker";
+
+      const nameInput = document.getElementById("player-name-input");
+      nameInput.value = persisted.lastPlayerName || "";
+
+      const totalStartPoints = Math.max(1, persisted.rooms.length) * POINTS_PER_ROOM;
+      document.getElementById("start-rules-points").textContent = `${totalStartPoints} p`;
+
+      renderAvatarCards();
+      updateStartPreview();
+
+      const modal = document.getElementById("start-modal");
+      modal.style.display = "";
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      setTimeout(() => nameInput && nameInput.focus(), 50);
+    }
+
+    function renderAvatarCards() {
+      const grid = document.getElementById("avatar-grid");
+      grid.innerHTML = AVATARS.map((av) => {
+        const selected = av.id === selectedAvatarDraft;
+        return `
+          <button
+            type="button"
+            data-avatar-id="${av.id}"
+            class="avatar-choice-btn text-left p-2.5 sm:p-3 rounded border-2 transition-all flex flex-col items-center text-center gap-1.5 ${
+              selected
+                ? "bg-sky-500/20 border-amber-400 shadow-[0_0_0_2px_rgba(251,191,36,0.35)]"
+                : "bg-slate-900/80 border-slate-700 hover:border-slate-500"
+            }"
+          >
+            <canvas
+              data-card-avatar="${av.id}"
+              width="56"
+              height="56"
+              class="avatar-canvas w-14 h-14 bg-slate-950 rounded border border-slate-700"
+            ></canvas>
+            <div class="text-xs font-bold ${selected ? "text-amber-300" : "text-white"} leading-tight">
+              ${escapeHtml(av.title)}
+            </div>
+            <div class="text-[10px] text-slate-400 leading-tight line-clamp-2">
+              ${escapeHtml(av.desc)}
+            </div>
+          </button>
+        `;
+      }).join("");
+
+      grid.querySelectorAll("canvas[data-card-avatar]").forEach((c) => {
+        renderMiniAvatarToCanvas(c, c.getAttribute("data-card-avatar"), 1.85);
+      });
+
+      grid.querySelectorAll(".avatar-choice-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          SoundFX.open();
+          selectedAvatarDraft = btn.getAttribute("data-avatar-id");
+          renderAvatarCards();
+          updateStartPreview();
+        });
+      });
+    }
+
+    function updateStartPreview() {
+      const av = AVATARS.find(a => a.id === selectedAvatarDraft) || AVATARS[0];
+      document.getElementById("preview-avatar-title").textContent = av.title;
+      document.getElementById("preview-avatar-desc").textContent = av.desc;
+      renderMiniAvatarToCanvas(document.getElementById("avatar-preview-canvas"), av.id, 2.35);
+    }
+
+    function startNewSessionFromForm(nameValue, avatarId) {
+      const cleanName = String(nameValue || "").trim() || "Vg1 Elektro";
+      persisted.lastPlayerName = cleanName;
+      persisted.lastAvatarId = avatarId || "elektriker";
+      savePersistedData();
+
+      clearPenaltyLockout();
+      gameSession.playerName = cleanName;
+      gameSession.avatarId = avatarId || "elektriker";
+      gameSession.currentRoomIndex = 0;
+      gameSession.solvedRoomIds.clear();
+      gameSession.revealedHints = {};
+      gameSession.announcedHints = {};
+      gameSession.hintsUsedCount = 0;
+      gameSession.wrongAttemptsCount = 0;
+      gameSession.elapsedSeconds = 0;
+      gameSession.roomElapsedSeconds = 0;
+      gameSession.completed = false;
+      gameSession.activeHintModal = null;
+      gameSession.started = true;
+      gameSession.timerRunning = true;
+      gameSession.modalOpen = false;
+
+      const startModal = document.getElementById("start-modal");
+      if (startModal) {
+        startModal.classList.add("hidden");
+        startModal.classList.remove("flex");
+        startModal.style.display = "none";
+      }
+
+      const victoryOverlay = document.getElementById("victory-overlay");
+      if (victoryOverlay) {
+        victoryOverlay.classList.add("hidden");
+        victoryOverlay.classList.remove("flex");
+      }
+
+      closeInteractModal(true);
+      placePlayerAtEntrance();
+      updateHUD();
+      SoundFX.unlock();
+    }
+
+    function triggerInteraction() {
+      if (!gameSession.started || gameSession.completed || gameSession.modalOpen || isPenaltyActive()) return;
+      const room = persisted.rooms[gameSession.currentRoomIndex];
+      const objects = getRoomLayout(room);
+      const near = findNearestInteractable(objects);
+      if (!near) return;
+
+      if (near.type === "terminal") {
+        SoundFX.open();
+        openTerminalModal(room);
+      } else if (near.type === "hint1") {
+        openHintModal(room, 1);
+      } else if (near.type === "hint2") {
+        openHintModal(room, 2);
+      } else if (near.type === "door") {
+        if (gameSession.solvedRoomIds.has(room.id)) {
+          advanceToNextRoom();
+        } else {
+          SoundFX.wrong();
+          openLockedDoorNotice();
+        }
+      }
+    }
+
+    function renderVisualForTerminal(room) {
+      if (room.customImageDataUrl) {
+        return `
+          <div class="pixel-box-light p-3 flex justify-center">
+            <img
+              src="${escapeHtml(room.customImageDataUrl)}"
+              alt="${escapeHtml(room.name)}"
+              class="max-h-56 w-auto object-contain rounded border-2 border-slate-900"
+            />
+          </div>
+        `;
+      }
+
+      if (room.visualType === "redstone_circuit") {
+        return `
+          <div class="pixel-box-light p-3.5 flex flex-col items-center gap-2">
+            <svg viewBox="0 0 16 16" class="w-20 h-20" shape-rendering="crispEdges">
+              <rect x="0" y="0" width="16" height="16" fill="#7f1d1d" />
+              <rect x="1" y="1" width="14" height="14" fill="#dc2626" />
+              <rect x="2" y="2" width="5" height="4" fill="#f87171" />
+              <rect x="9" y="4" width="4" height="5" fill="#b91c1c" />
+              <rect x="4" y="9" width="6" height="4" fill="#fca5a5" />
+            </svg>
+            <span class="text-xs text-rose-300 font-semibold">REDSTONE-KRETS</span>
+          </div>
+        `;
+      }
+
+      if (room.visualType === "sequence_screen") {
+        return `
+          <div class="pixel-box-light p-3 flex flex-wrap items-center justify-center gap-2 font-pixel text-xs">
+            <span class="px-2.5 py-1.5 rounded bg-slate-900 text-emerald-400 border border-slate-700">2</span>
+            <span class="text-slate-500">→</span>
+            <span class="px-2.5 py-1.5 rounded bg-slate-900 text-emerald-400 border border-slate-700">4</span>
+            <span class="text-slate-500">→</span>
+            <span class="px-2.5 py-1.5 rounded bg-slate-900 text-emerald-400 border border-slate-700">8</span>
+            <span class="text-slate-500">→</span>
+            <span class="px-2.5 py-1.5 rounded bg-slate-900 text-emerald-400 border border-slate-700">16</span>
+            <span class="text-slate-500">→</span>
+            <span class="px-2.5 py-1.5 rounded bg-amber-950 text-amber-300 border border-amber-500">?</span>
+          </div>
+        `;
+      }
+
+      if (room.visualType === "portal_coords") {
+        return `
+          <div class="pixel-box-light p-3 text-center font-pixel text-xs text-purple-300">
+            START: X = 10  |  ØST: +15  |  VEST: -7
+          </div>
+        `;
+      }
+
+      return "";
+    }
+
+    function openTerminalModal(room) {
+      gameSession.activeHintModal = null;
+      const alreadySolved = gameSession.solvedRoomIds.has(room.id);
+      const badge = document.getElementById("interact-badge");
+      const title = document.getElementById("interact-title");
+      const body = document.getElementById("interact-body");
+
+      badge.textContent = "TERMINAL";
+      badge.className = "text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/40";
+      title.textContent = room.name;
+
+      body.innerHTML = `
+        <div class="space-y-4">
+          ${room.story ? `<p class="text-xs sm:text-sm text-slate-300">${escapeHtml(room.story)}</p>` : ""}
+          <p class="text-sm sm:text-base font-bold text-amber-200">${escapeHtml(room.prompt)}</p>
+          ${renderVisualForTerminal(room)}
+          ${room.formatNote ? `<p class="text-xs text-slate-400">${escapeHtml(room.formatNote)}</p>` : ""}
+
+          ${alreadySolved ? `
+            <div class="rounded border-2 border-emerald-400 bg-emerald-950/70 p-3.5 text-xs sm:text-sm text-emerald-200 font-semibold">
+              ✓ Koden er godkjent! Redstone-signalet er aktivt og jerndøren til høyre er åpen. Gå gjennom døren!
+            </div>
+          ` : `
+            <form id="terminal-answer-form" class="space-y-3" autocomplete="off">
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  id="terminal-answer-input"
+                  type="text"
+                  required
+                  placeholder="${escapeHtml(room.placeholder || "Skriv koden/svaret...")}"
+                  class="pixel-input flex-1 px-3.5 py-2.5 text-sm sm:text-base"
+                />
+                <button
+                  id="terminal-submit-btn"
+                  type="submit"
+                  class="pixel-btn bg-emerald-600 text-white px-5 py-2.5 text-sm font-bold shrink-0"
+                >
+                  Aktiver kode
+                </button>
+              </div>
+            </form>
+            <div id="terminal-feedback" class="hidden rounded border-2 px-3.5 py-3 text-xs sm:text-sm font-medium"></div>
+          `}
+        </div>
+      `;
+
+      showInteractModal();
+
+      if (!alreadySolved) {
+        const input = document.getElementById("terminal-answer-input");
+        const submitBtn = document.getElementById("terminal-submit-btn");
+        setTimeout(() => input && input.focus(), 40);
+
+        document.getElementById("terminal-answer-form").addEventListener("submit", (e) => {
+          e.preventDefault();
+          if (isPenaltyActive()) return;
+
+          const val = input.value;
+          if (!val.trim()) return;
+
+          if (checkRoomAnswer(room, val)) {
+            SoundFX.unlock();
+            gameSession.solvedRoomIds.add(room.id);
+            updateHUD();
+            showFloatingScoreChange("✓ Rom løst!", true);
+
+            const fb = document.getElementById("terminal-feedback");
+            fb.className = "rounded border-2 border-emerald-400 bg-emerald-950/80 text-emerald-200 px-3.5 py-3 text-xs sm:text-sm font-semibold";
+            fb.textContent = "Riktig! Redstone-strømmen aktiveres og jerndøren åpnes!";
+
+            setTimeout(() => {
+              closeInteractModal(true);
+            }, 850);
+          } else {
+            SoundFX.wrong();
+            gameSession.wrongAttemptsCount += 1;
+            updateHUD();
+            showFloatingScoreChange(`-${PENALTY_PER_WRONG} p + 10s straff`, false);
+
+            const card = document.getElementById("interact-modal-card");
+            card.classList.remove("animate-shake");
+            void card.offsetWidth;
+            card.classList.add("animate-shake");
+
+            const fb = document.getElementById("terminal-feedback");
+            input.disabled = true;
+            if (submitBtn) submitBtn.disabled = true;
+
+            startWrongAnswerPenalty(
+              (secLeft) => {
+                if (!document.body.contains(fb)) return;
+                fb.className = "rounded border-2 border-rose-400 bg-rose-950/90 text-rose-100 px-3.5 py-3 space-y-2";
+                fb.innerHTML = `
+                  <div class="font-bold text-rose-300 text-xs sm:text-sm">
+                    ✕ Feil svar! (-${PENALTY_PER_WRONG} poeng)
+                  </div>
+                  <p class="text-xs text-rose-200 leading-relaxed">
+                    Du har fått <strong>10 sekunders tidsstraff</strong> og må stå helt i ro før du kan fortsette eller prøve på nytt.
+                  </p>
+                  <div class="flex items-center justify-between gap-2 bg-slate-950/75 border border-rose-500/60 rounded px-3 py-2">
+                    <span class="text-xs text-slate-300">Tidsstraff gjenstår:</span>
+                    <span class="font-pixel text-sm sm:text-base text-amber-300">${secLeft} sek</span>
+                  </div>
+                `;
+              },
+              () => {
+                if (!document.body.contains(fb)) return;
+                input.disabled = false;
+                if (submitBtn) submitBtn.disabled = false;
+                fb.className = "rounded border-2 border-amber-400 bg-amber-950/75 text-amber-100 px-3.5 py-2.5 text-xs sm:text-sm font-medium";
+                fb.textContent = "Tidsstraffen er over! Sjekk oppgaven nøye og prøv igjen.";
+                input.focus();
+                input.select();
+              }
+            );
+          }
+        });
+      }
+    }
+
+    function openHintModal(room, hintNumber, silentSound = false) {
+      const remaining = getHintRemainingSeconds(room, hintNumber);
+
+      if (remaining > 0) {
+        if (!silentSound) SoundFX.wrong();
+        gameSession.activeHintModal = { roomId: room.id, hintNumber };
+
+        document.getElementById("interact-badge").textContent = `HINT ${hintNumber} LÅST`;
+        document.getElementById("interact-badge").className = "text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/40";
+        document.getElementById("interact-title").textContent = hintNumber === 1 ? "Bokhyllen er tidslåst" : "Dataskjermen er tidslåst";
+        document.getElementById("interact-body").innerHTML = `
+          <div class="pixel-box-light p-4 text-center space-y-2.5">
+            <p class="text-xs sm:text-sm text-slate-200">
+              Prøv å løse oppgaven selv først! Dette hintet låses opp automatisk om:
+            </p>
+            <div id="hint-modal-countdown" class="font-pixel text-base sm:text-lg text-amber-300">
+              ${formatTime(remaining)}
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="button" id="btn-hint-locked-ok" class="pixel-btn bg-slate-700 text-white px-4 py-2 text-xs font-bold">
+              Tilbake til rommet
+            </button>
+          </div>
+        `;
+
+        showInteractModal();
+        document.getElementById("btn-hint-locked-ok").addEventListener("click", () => closeInteractModal(false));
+        return;
+      }
+
+      gameSession.activeHintModal = null;
+      if (!silentSound) SoundFX.hint();
+
+      if (!gameSession.revealedHints[room.id]) {
+        gameSession.revealedHints[room.id] = { h1: false, h2: false };
+      }
+      const key = hintNumber === 1 ? "h1" : "h2";
+      if (!gameSession.revealedHints[room.id][key]) {
+        gameSession.revealedHints[room.id][key] = true;
+        gameSession.hintsUsedCount += 1;
+        updateHUD();
+        showFloatingScoreChange(`-${PENALTY_PER_HINT} p (hint)`, false);
+      }
+
+      const hintText = hintNumber === 1 ? room.hint1 : room.hint2;
+      const hintImg = hintNumber === 1 ? room.hint1ImageDataUrl : room.hint2ImageDataUrl;
+
+      document.getElementById("interact-badge").textContent = `HINT ${hintNumber} (-${PENALTY_PER_HINT} P)`;
+      document.getElementById("interact-badge").className = "text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40";
+      document.getElementById("interact-title").textContent = hintNumber === 1 ? "Notat fra bokhyllen" : "Fil på dataskjermen";
+      document.getElementById("interact-body").innerHTML = `
+        <div class="pixel-box-light p-4 space-y-3">
+          ${hintText ? `<p class="text-sm sm:text-base text-amber-100 leading-relaxed">${escapeHtml(hintText)}</p>` : ""}
+          ${hintImg ? `
+            <div class="flex justify-center pt-1">
+              <img
+                src="${escapeHtml(hintImg)}"
+                alt="Bilde til Hint ${hintNumber}"
+                class="max-h-60 w-auto object-contain rounded border-2 border-slate-900 bg-slate-950/60"
+              />
+            </div>
+          ` : ""}
+          ${!hintText && !hintImg ? `<p class="text-sm text-slate-300">Ingen tekst eller bilde lagt inn for dette hintet.</p>` : ""}
+        </div>
+        <div class="flex justify-end">
+          <button type="button" id="btn-hint-ok" class="pixel-btn bg-amber-500 text-slate-950 px-4 py-2 text-xs font-bold">
+            Tilbake til rommet
+          </button>
+        </div>
+      `;
+
+      showInteractModal();
+      document.getElementById("btn-hint-ok").addEventListener("click", () => closeInteractModal(false));
+    }
+
+    function openLockedDoorNotice() {
+      gameSession.activeHintModal = null;
+      document.getElementById("interact-badge").textContent = "LÅST DØR";
+      document.getElementById("interact-badge").className = "text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/40";
+      document.getElementById("interact-title").textContent = "Jerndøren er stengt";
+      document.getElementById("interact-body").innerHTML = `
+        <p class="text-sm text-slate-200">
+          Døren mangler redstone-signal. Gå bort til <strong class="text-sky-300">oppgaveterminalen</strong> midt i rommet og skriv inn riktig kode først!
+        </p>
+        <div class="flex justify-end">
+          <button type="button" id="btn-door-ok" class="pixel-btn bg-slate-700 text-white px-4 py-2 text-xs font-bold">
+            Forstått
+          </button>
+        </div>
+      `;
+      showInteractModal();
+      document.getElementById("btn-door-ok").addEventListener("click", () => closeInteractModal(false));
+    }
+
+    function showInteractModal() {
+      gameSession.modalOpen = true;
+      keys.up = keys.down = keys.left = keys.right = false;
+      const modal = document.getElementById("interact-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeInteractModal(force = false) {
+      if (!force && isPenaltyActive()) return;
+      gameSession.modalOpen = false;
+      gameSession.activeHintModal = null;
+      const modal = document.getElementById("interact-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function normalizeAnswer(str, mode) {
+      const clean = String(str || "").trim().toLowerCase();
+      if (mode === "digits") {
+        return clean.replace(/\s+/g, "");
+      }
+      return clean.replace(/\s+/g, " ");
+    }
+
+    function checkRoomAnswer(room, userInput) {
+      const mode = room.matchMode || "text";
+      const normalized = normalizeAnswer(userInput, mode);
+      if (!normalized) return false;
+      return (room.answers || []).some((ans) => normalizeAnswer(ans, mode) === normalized);
+    }
+
+    function formatTime(sec) {
+      const total = Math.max(0, Math.floor(sec));
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function updateHUD() {
+      const rooms = persisted.rooms;
+      const idx = Math.min(gameSession.currentRoomIndex, rooms.length - 1);
+      const room = rooms[idx];
+      const isSolved = room && gameSession.solvedRoomIds.has(room.id);
+
+      const avatarObj = AVATARS.find(a => a.id === gameSession.avatarId) || AVATARS[0];
+      renderMiniAvatarToCanvas(document.getElementById("hud-avatar-canvas"), avatarObj.id, 1.45);
+      document.getElementById("hud-player-badge").textContent = `${gameSession.playerName} (${avatarObj.shortTitle})`;
+
+      document.getElementById("hud-room-title").textContent = gameSession.completed
+        ? `Alle ${rooms.length} rom fullført!`
+        : `Rom ${idx + 1} av ${rooms.length}: ${room.name}`;
+
+      document.getElementById("hud-score").textContent = String(calculateCurrentScore());
+      document.getElementById("hud-timer").textContent = formatTime(gameSession.elapsedSeconds);
+      document.getElementById("hud-hints").textContent = String(gameSession.hintsUsedCount);
+
+      document.getElementById("sound-icon").textContent = persisted.soundEnabled ? "🔊" : "🔇";
+
+      const dot = document.getElementById("door-status-dot");
+      const objText = document.getElementById("objective-text");
+      if (isSolved) {
+        dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-emerald-400";
+        objText.textContent = "Døren er åpnet! Gå bort til den grønne utgangen til høyre.";
+      } else {
+        dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-rose-500";
+        objText.textContent = room.hasHints
+          ? "Undersøk oppgaveterminalen (eller hint-objektene langs veggen) med E / Mellomrom."
+          : "Gå bort til oppgaveterminalen (trykk E / Mellomrom) og finn koden.";
+      }
+
+      const bar = document.getElementById("room-progress-bar");
+      bar.style.gridTemplateColumns = `repeat(${rooms.length}, minmax(0, 1fr))`;
+      bar.innerHTML = rooms.map((r, i) => {
+        const done = gameSession.solvedRoomIds.has(r.id);
+        const current = !gameSession.completed && i === idx;
+        let cls = "bg-slate-800 border-slate-700 text-slate-400";
+        if (done) cls = "bg-emerald-600/25 border-emerald-400 text-emerald-300";
+        else if (current) cls = "bg-amber-500/20 border-amber-400 text-amber-200";
+        return `
+          <div class="border-2 rounded px-2 py-1 text-center text-[11px] font-semibold truncate ${cls}">
+            ${done ? "✓ " : ""}Rom ${i + 1}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function showVictoryScreen(finalScore, rank) {
+      const avatarObj = AVATARS.find(a => a.id === gameSession.avatarId) || AVATARS[0];
+      renderMiniAvatarToCanvas(document.getElementById("victory-avatar-canvas"), avatarObj.id, 2.05);
+
+      document.getElementById("victory-player-name").textContent = gameSession.playerName.toUpperCase();
+      document.getElementById("victory-avatar-role").textContent = avatarObj.title;
+      document.getElementById("final-score").textContent = `${finalScore} p`;
+      document.getElementById("final-time").textContent = formatTime(gameSession.elapsedSeconds);
+      document.getElementById("final-hints").textContent = String(gameSession.hintsUsedCount);
+      document.getElementById("final-wrong").textContent = String(gameSession.wrongAttemptsCount);
+
+      const rankBadge = document.getElementById("victory-rank-badge");
+      if (rank !== null) {
+        rankBadge.textContent = `🏆 NY #${rank} PÅ TOPP 5-LISTEN!`;
+        rankBadge.classList.remove("hidden");
+      } else {
+        rankBadge.classList.add("hidden");
+      }
+
+      const lbContainer = document.getElementById("victory-leaderboard-list");
+      lbContainer.innerHTML = renderLeaderboardHTML(rank);
+      hydrateLeaderboardCanvases(lbContainer);
+
+      const overlay = document.getElementById("victory-overlay");
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+    }
+
+    function resetFullGameToCharacterSelect() {
+      clearPenaltyLockout();
+      gameSession.currentRoomIndex = 0;
+      gameSession.solvedRoomIds.clear();
+      gameSession.revealedHints = {};
+      gameSession.announcedHints = {};
+      gameSession.hintsUsedCount = 0;
+      gameSession.wrongAttemptsCount = 0;
+      gameSession.elapsedSeconds = 0;
+      gameSession.roomElapsedSeconds = 0;
+      gameSession.timerRunning = false;
+      gameSession.completed = false;
+      gameSession.started = false;
+      gameSession.activeHintModal = null;
+      closeInteractModal(true);
+
+      const overlay = document.getElementById("victory-overlay");
+      overlay.classList.add("hidden");
+      overlay.classList.remove("flex");
+
+      placePlayerAtEntrance();
+      updateHUD();
+      openStartModal();
+    }
+
+    let teacherAuthenticated = false;
+    let draftRooms = [];
+    let activeEditorIdx = 0;
+
+    function openTeacherModal() {
+      if (isPenaltyActive()) return;
+      SoundFX.open();
+      gameSession.modalOpen = true;
+      keys.up = keys.down = keys.left = keys.right = false;
+
+      const modal = document.getElementById("teacher-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+
+      document.getElementById("teacher-login-error").classList.add("hidden");
+      document.getElementById("teacher-code-input").value = "";
+
+      if (teacherAuthenticated) {
+        document.getElementById("teacher-login-view").classList.add("hidden");
+        document.getElementById("teacher-editor-view").classList.remove("hidden");
+        startTeacherDraft();
+      } else {
+        document.getElementById("teacher-login-view").classList.remove("hidden");
+        document.getElementById("teacher-editor-view").classList.add("hidden");
+        setTimeout(() => document.getElementById("teacher-code-input").focus(), 50);
+      }
+    }
+
+    function closeTeacherModal() {
+      const modal = document.getElementById("teacher-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+
+      const startModal = document.getElementById("start-modal");
+      if (startModal && startModal.style.display !== "none" && !startModal.classList.contains("hidden")) {
+        gameSession.modalOpen = true;
+      } else {
+        gameSession.modalOpen = false;
+      }
+    }
+
+    function updateTeacherLeaderboardCount() {
+      const count = (persisted.leaderboard || []).length;
+      const el = document.getElementById("teacher-leaderboard-count");
+      if (el) {
+        el.textContent = count === 0
+          ? "Ingen lagrede resultater på Topp 5-listen."
+          : `${count} lagret${count === 1 ? "" : "e"} resultat${count === 1 ? "" : "er"} på Topp 5-listen.`;
+      }
+    }
+
+    function startTeacherDraft() {
+      draftRooms = JSON.parse(JSON.stringify(persisted.rooms)).map(normalizeRoomData);
+      activeEditorIdx = Math.min(gameSession.currentRoomIndex, draftRooms.length - 1);
+      if (activeEditorIdx < 0) activeEditorIdx = 0;
+      document.getElementById("new-teacher-code").value = persisted.teacherCode;
+      document.getElementById("teacher-save-feedback").classList.add("hidden");
+      updateTeacherLeaderboardCount();
+      renderEditorTabs();
+      renderEditorFields();
+    }
+
+    function renderEditorTabs() {
+      const tabsEl = document.getElementById("editor-room-tabs");
+      tabsEl.innerHTML = draftRooms.map((r, idx) => {
+        const active = idx === activeEditorIdx;
+        return `
+          <button
+            type="button"
+            data-idx="${idx}"
+            class="editor-room-tab pixel-btn px-3 py-1.5 text-xs font-bold ${active ? "bg-sky-500 text-slate-950" : "bg-slate-700 text-slate-200"}"
+          >
+            Rom ${idx + 1}
+          </button>
+        `;
+      }).join("");
+
+      tabsEl.querySelectorAll(".editor-room-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          saveCurrentDraftFields();
+          activeEditorIdx = Number(btn.getAttribute("data-idx"));
+          renderEditorTabs();
+          renderEditorFields();
+        });
+      });
+    }
+
+    function saveCurrentDraftFields() {
+      const r = draftRooms[activeEditorIdx];
+      if (!r) return;
+      const nameEl = document.getElementById("ed-name");
+      if (!nameEl) return;
+
+      r.name = nameEl.value.trim() || `Rom ${activeEditorIdx + 1}`;
+      r.theme = document.getElementById("ed-theme").value;
+      r.story = document.getElementById("ed-story").value.trim();
+      r.prompt = document.getElementById("ed-prompt").value.trim();
+      r.formatNote = document.getElementById("ed-format").value.trim();
+      r.answers = document.getElementById("ed-answers").value
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      r.matchMode = document.getElementById("ed-match").value;
+      r.hasHints = document.getElementById("ed-has-hints").checked;
+      r.hint1 = document.getElementById("ed-hint1").value.trim();
+      r.hint2 = document.getElementById("ed-hint2").value.trim();
+
+      const h1Min = Math.max(0, parseInt(document.getElementById("ed-hint1-min").value, 10) || 0);
+      const h1Sec = Math.max(0, Math.min(59, parseInt(document.getElementById("ed-hint1-sec").value, 10) || 0));
+      r.hint1DelaySeconds = h1Min * 60 + h1Sec;
+
+      const h2Min = Math.max(0, parseInt(document.getElementById("ed-hint2-min").value, 10) || 0);
+      const h2Sec = Math.max(0, Math.min(59, parseInt(document.getElementById("ed-hint2-sec").value, 10) || 0));
+      r.hint2DelaySeconds = h2Min * 60 + h2Sec;
+    }
+
+    function bindImageUpload(inputId, clearBtnId, fieldKey, roomObj) {
+      const uploadEl = document.getElementById(inputId);
+      if (uploadEl) {
+        uploadEl.addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          saveCurrentDraftFields();
+          const reader = new FileReader();
+          reader.onload = () => {
+            roomObj[fieldKey] = String(reader.result || "");
+            renderEditorFields();
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      const clearEl = document.getElementById(clearBtnId);
+      if (clearEl) {
+        clearEl.addEventListener("click", () => {
+          saveCurrentDraftFields();
+          roomObj[fieldKey] = "";
+          renderEditorFields();
+        });
+      }
+    }
+
+    function renderEditorFields() {
+      const r = draftRooms[activeEditorIdx];
+      if (!r) return;
+
+      const h1Total = Math.max(0, Number(r.hint1DelaySeconds) || 0);
+      const h1Min = Math.floor(h1Total / 60);
+      const h1Sec = h1Total % 60;
+
+      const h2Total = Math.max(0, Number(r.hint2DelaySeconds) || 0);
+      const h2Min = Math.floor(h2Total / 60);
+      const h2Sec = h2Total % 60;
+
+      const hasBuiltInVisual = Boolean(r.visualType && r.visualType !== "none");
+
+      document.getElementById("editor-form-container").innerHTML = `
+        <div class="flex items-center justify-between gap-2 pb-1">
+          <span class="text-xs font-bold text-sky-300 uppercase">Redigerer Rom ${activeEditorIdx + 1} av ${draftRooms.length}</span>
+          ${draftRooms.length > 1 ? `
+            <button id="btn-delete-room" type="button" class="pixel-btn bg-rose-700 text-white px-2.5 py-1 text-xs font-semibold">
+              Slett dette rommet
+            </button>
+          ` : ""}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label for="ed-name" class="block text-xs font-semibold text-slate-200 mb-1">Romnavn</label>
+            <input id="ed-name" type="text" value="${escapeHtml(r.name)}" class="pixel-input w-full px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="ed-theme" class="block text-xs font-semibold text-slate-200 mb-1">Rom-tema (farger)</label>
+            <select id="ed-theme" class="pixel-input w-full px-3 py-2 text-sm">
+              <option value="stone" ${r.theme === "stone" ? "selected" : ""}>Steinblokker</option>
+              <option value="mossy" ${r.theme === "mossy" ? "selected" : ""}>Mose-hule</option>
+              <option value="deepslate" ${r.theme === "deepslate" ? "selected" : ""}>Dypstein</option>
+              <option value="end" ${r.theme === "end" ? "selected" : ""}>End-portal</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="ed-story" class="block text-xs font-semibold text-slate-200 mb-1">Bakgrunnstekst (valgfritt)</label>
+          <textarea id="ed-story" rows="2" class="pixel-input w-full px-3 py-2 text-sm">${escapeHtml(r.story || "")}</textarea>
+        </div>
+
+        <div>
+          <label for="ed-prompt" class="block text-xs font-semibold text-slate-200 mb-1">Oppgave / Spørsmål på terminalen</label>
+          <textarea id="ed-prompt" rows="2" class="pixel-input w-full px-3 py-2 text-sm">${escapeHtml(r.prompt || "")}</textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="pixel-btn bg-slate-700 text-white px-3 py-1.5 text-xs font-semibold cursor-pointer">
+            Last opp bilde til oppgaven
+            <input id="ed-image-upload" type="file" accept="image/*" class="hidden" />
+          </label>
+          ${hasBuiltInVisual ? `
+            <button id="btn-clear-builtin-visual" type="button" class="pixel-btn bg-slate-700 text-amber-300 px-3 py-1.5 text-xs font-semibold">
+              Fjern standardillustrasjon
+            </button>
+          ` : ""}
+        </div>
+
+        ${r.customImageDataUrl ? `
+          <div class="flex items-center justify-between gap-3 bg-slate-900/80 px-3 py-2 rounded border border-slate-700 text-xs">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img src="${escapeHtml(r.customImageDataUrl)}" alt="Forhåndsvisning oppgavebilde" class="w-10 h-10 object-cover rounded border border-slate-600 shrink-0" />
+              <span class="text-emerald-300 truncate">✓ Bilde lastet opp til oppgaven.</span>
+            </div>
+            <button id="btn-clear-image" type="button" class="text-rose-400 underline font-semibold shrink-0">Fjern bilde</button>
+          </div>
+        ` : ""}
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="ed-answers" class="block text-xs font-semibold text-slate-200 mb-1">Riktig(e) svar (skill flere med komma)</label>
+            <input id="ed-answers" type="text" value="${escapeHtml((r.answers || []).join(", "))}" class="pixel-input w-full px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="ed-match" class="block text-xs font-semibold text-slate-200 mb-1">Sjekkemåte</label>
+            <select id="ed-match" class="pixel-input w-full px-3 py-2 text-sm">
+              <option value="digits" ${r.matchMode === "digits" ? "selected" : ""}>Tallkode (fjerner mellomrom)</option>
+              <option value="text" ${r.matchMode !== "digits" ? "selected" : ""}>Tekst (ignorerer store/små bokstaver)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="ed-format" class="block text-xs font-semibold text-slate-200 mb-1">Formatveiledning til elevene</label>
+          <input id="ed-format" type="text" value="${escapeHtml(r.formatNote || "")}" class="pixel-input w-full px-3 py-2 text-sm" />
+        </div>
+
+        <div class="pixel-box-light p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-200 cursor-pointer">
+              <input id="ed-has-hints" type="checkbox" ${r.hasHints ? "checked" : ""} class="w-4 h-4 accent-amber-400" />
+              <span>Plasser hint-objekter (bokhylle/skjerm) i dette rommet</span>
+            </label>
+          </div>
+
+          <p class="text-[11px] text-slate-300">
+            Hvert hint kan ha tekst, eget bilde eller begge deler, samt et tidsintervall fra rommet starter (<span class="text-amber-300 font-semibold">0 min 0 sek</span> = åpent med en gang):
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-slate-900/60 border border-slate-700/80 rounded p-2.5 space-y-2.5">
+              <label for="ed-hint1" class="block text-xs font-semibold text-amber-200">Hint 1 (Bokhylle)</label>
+              <input id="ed-hint1" type="text" value="${escapeHtml(r.hint1 || "")}" placeholder="Hint-tekst (valgfritt hvis bilde brukes)..." class="pixel-input w-full px-3 py-2 text-sm" />
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="pixel-btn bg-slate-700 text-white px-2.5 py-1 text-xs font-semibold cursor-pointer">
+                  Last opp bilde
+                  <input id="ed-hint1-image-upload" type="file" accept="image/*" class="hidden" />
+                </label>
+                ${r.hint1ImageDataUrl ? `
+                  <button id="btn-clear-hint1-image" type="button" class="text-rose-400 underline text-xs font-semibold">Fjern bilde</button>
+                ` : ""}
+              </div>
+
+              ${r.hint1ImageDataUrl ? `
+                <div class="flex items-center gap-2 bg-slate-950/70 p-2 rounded border border-slate-700/80 text-xs">
+                  <img src="${escapeHtml(r.hint1ImageDataUrl)}" alt="Forhåndsvisning Hint 1" class="w-10 h-10 object-cover rounded border border-slate-600 shrink-0" />
+                  <span class="text-emerald-300 truncate">✓ Bilde lagt til Hint 1</span>
+                </div>
+              ` : ""}
+
+              <div class="flex items-center gap-1.5 text-xs text-slate-300 pt-0.5">
+                <span>Tilgjengelig etter:</span>
+                <input id="ed-hint1-min" type="number" min="0" max="99" value="${h1Min}" aria-label="Hint 1 minutter" class="pixel-input w-14 px-2 py-1 text-center text-xs" />
+                <span>min</span>
+                <input id="ed-hint1-sec" type="number" min="0" max="59" value="${h1Sec}" aria-label="Hint 1 sekunder" class="pixel-input w-14 px-2 py-1 text-center text-xs" />
+                <span>sek</span>
+              </div>
+            </div>
+
+            <div class="bg-slate-900/60 border border-slate-700/80 rounded p-2.5 space-y-2.5">
+              <label for="ed-hint2" class="block text-xs font-semibold text-amber-200">Hint 2 (Dataskjerm)</label>
+              <input id="ed-hint2" type="text" value="${escapeHtml(r.hint2 || "")}" placeholder="Hint-tekst (valgfritt hvis bilde brukes)..." class="pixel-input w-full px-3 py-2 text-sm" />
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="pixel-btn bg-slate-700 text-white px-2.5 py-1 text-xs font-semibold cursor-pointer">
+                  Last opp bilde
+                  <input id="ed-hint2-image-upload" type="file" accept="image/*" class="hidden" />
+                </label>
+                ${r.hint2ImageDataUrl ? `
+                  <button id="btn-clear-hint2-image" type="button" class="text-rose-400 underline text-xs font-semibold">Fjern bilde</button>
+                ` : ""}
+              </div>
+
+              ${r.hint2ImageDataUrl ? `
+                <div class="flex items-center gap-2 bg-slate-950/70 p-2 rounded border border-slate-700/80 text-xs">
+                  <img src="${escapeHtml(r.hint2ImageDataUrl)}" alt="Forhåndsvisning Hint 2" class="w-10 h-10 object-cover rounded border border-slate-600 shrink-0" />
+                  <span class="text-emerald-300 truncate">✓ Bilde lagt til Hint 2</span>
+                </div>
+              ` : ""}
+
+              <div class="flex items-center gap-1.5 text-xs text-slate-300 pt-0.5">
+                <span>Tilgjengelig etter:</span>
+                <input id="ed-hint2-min" type="number" min="0" max="99" value="${h2Min}" aria-label="Hint 2 minutter" class="pixel-input w-14 px-2 py-1 text-center text-xs" />
+                <span>min</span>
+                <input id="ed-hint2-sec" type="number" min="0" max="59" value="${h2Sec}" aria-label="Hint 2 sekunder" class="pixel-input w-14 px-2 py-1 text-center text-xs" />
+                <span>sek</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const delBtn = document.getElementById("btn-delete-room");
+      if (delBtn) {
+        delBtn.addEventListener("click", () => {
+          if (draftRooms.length <= 1) return;
+          draftRooms.splice(activeEditorIdx, 1);
+          activeEditorIdx = Math.max(0, activeEditorIdx - 1);
+          renderEditorTabs();
+          renderEditorFields();
+        });
+      }
+
+      const clearBuiltinBtn = document.getElementById("btn-clear-builtin-visual");
+      if (clearBuiltinBtn) {
+        clearBuiltinBtn.addEventListener("click", () => {
+          saveCurrentDraftFields();
+          r.visualType = "none";
+          renderEditorFields();
+        });
+      }
+
+      bindImageUpload("ed-image-upload", "btn-clear-image", "customImageDataUrl", r);
+      bindImageUpload("ed-hint1-image-upload", "btn-clear-hint1-image", "hint1ImageDataUrl", r);
+      bindImageUpload("ed-hint2-image-upload", "btn-clear-hint2-image", "hint2ImageDataUrl", r);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function setupControls() {
+      const startForm = document.getElementById("start-game-form");
+      const nameInput = document.getElementById("player-name-input");
+      const startSubmitBtn = document.getElementById("btn-start-submit");
+
+      const handleStartSubmit = (e) => {
+        if (e) e.preventDefault();
+        const nameVal = nameInput ? nameInput.value : "";
+        startNewSessionFromForm(nameVal, selectedAvatarDraft);
+      };
+
+      if (startForm) {
+        startForm.addEventListener("submit", handleStartSubmit);
+      }
+
+      if (startSubmitBtn) {
+        startSubmitBtn.addEventListener("click", (e) => {
+          if (startForm && typeof startForm.checkValidity === "function" && !startForm.checkValidity()) {
+            startForm.reportValidity();
+            return;
+          }
+          e.preventDefault();
+          handleStartSubmit(e);
+        });
+      }
+
+      document.getElementById("btn-start-view-top5").addEventListener("click", openLeaderboardModal);
+      document.getElementById("btn-open-leaderboard").addEventListener("click", openLeaderboardModal);
+      document.getElementById("btn-close-leaderboard").addEventListener("click", closeLeaderboardModal);
+      document.getElementById("btn-close-leaderboard-bottom").addEventListener("click", closeLeaderboardModal);
+      document.getElementById("leaderboard-modal").addEventListener("click", (e) => {
+        if (e.target.id === "leaderboard-modal") closeLeaderboardModal();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (isPenaltyActive()) {
+          if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+            e.preventDefault();
+          }
+          return;
+        }
+
+        if (gameSession.modalOpen) {
+          if (e.key === "Escape") {
+            const startModal = document.getElementById("start-modal");
+            const startVisible = startModal && startModal.style.display !== "none" && !startModal.classList.contains("hidden");
+            closeInteractModal(false);
+            closeLeaderboardModal();
+            closeTeacherModal();
+            if (startVisible) {
+              gameSession.modalOpen = true;
+            }
+          }
+          return;
+        }
+
+        if (!gameSession.started) return;
+
+        const k = e.key.toLowerCase();
+        if (k === "arrowup" || k === "w") { keys.up = true; e.preventDefault(); }
+        if (k === "arrowdown" || k === "s") { keys.down = true; e.preventDefault(); }
+        if (k === "arrowleft" || k === "a") { keys.left = true; e.preventDefault(); }
+        if (k === "arrowright" || k === "d") { keys.right = true; e.preventDefault(); }
+
+        if (k === "e" || k === " " || k === "enter") {
+          e.preventDefault();
+          triggerInteraction();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        const k = e.key.toLowerCase();
+        if (k === "arrowup" || k === "w") keys.up = false;
+        if (k === "arrowdown" || k === "s") keys.down = false;
+        if (k === "arrowleft" || k === "a") keys.left = false;
+        if (k === "arrowright" || k === "d") keys.right = false;
+      });
+
+      window.addEventListener("blur", () => {
+        keys.up = keys.down = keys.left = keys.right = false;
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (!gameSession.started || gameSession.modalOpen || gameSession.completed || isPenaltyActive()) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = WORLD_W / rect.width;
+        const scaleY = WORLD_H / rect.height;
+        const clickX = (e.clientX - rect.left) * scaleX;
+        const clickY = (e.clientY - rect.top) * scaleY;
+
+        const room = persisted.rooms[gameSession.currentRoomIndex];
+        const objects = getRoomLayout(room);
+
+        for (const obj of objects) {
+          if (!obj.interactRange) continue;
+          if (clickX >= obj.x - 12 && clickX <= obj.x + obj.w + 12 && clickY >= obj.y - 12 && clickY <= obj.y + obj.h + 12) {
+            const dist = Math.hypot(player.x - (obj.x + obj.w / 2), player.y - (obj.y + obj.h / 2));
+            if (dist <= obj.interactRange + 45) {
+              triggerInteraction();
+              return;
+            }
+          }
+        }
+      });
+
+      document.querySelectorAll(".dpad-btn").forEach((btn) => {
+        const dir = btn.getAttribute("data-dir");
+        const start = (e) => {
+          e.preventDefault();
+          if (isPenaltyActive()) return;
+          keys[dir] = true;
+          btn.classList.add("pressed");
+        };
+        const stop = (e) => {
+          e.preventDefault();
+          keys[dir] = false;
+          btn.classList.remove("pressed");
+        };
+        btn.addEventListener("pointerdown", start);
+        btn.addEventListener("pointerup", stop);
+        btn.addEventListener("pointerleave", stop);
+        btn.addEventListener("pointercancel", stop);
+      });
+
+      document.getElementById("btn-touch-interact").addEventListener("click", triggerInteraction);
+
+      document.getElementById("btn-sound").addEventListener("click", () => {
+        persisted.soundEnabled = !persisted.soundEnabled;
+        savePersistedData();
+        updateHUD();
+        if (persisted.soundEnabled) SoundFX.open();
+      });
+
+      document.getElementById("btn-reset").addEventListener("click", () => {
+        if (isPenaltyActive()) return;
+        SoundFX.open();
+        resetFullGameToCharacterSelect();
+      });
+
+      document.getElementById("btn-play-again").addEventListener("click", () => {
+        SoundFX.open();
+        resetFullGameToCharacterSelect();
+      });
+
+      document.getElementById("btn-close-interact").addEventListener("click", () => closeInteractModal(false));
+      document.getElementById("interact-modal").addEventListener("click", (e) => {
+        if (e.target.id === "interact-modal" && !isPenaltyActive()) {
+          closeInteractModal(false);
+        }
+      });
+
+      document.getElementById("btn-open-teacher").addEventListener("click", openTeacherModal);
+      document.getElementById("btn-close-teacher").addEventListener("click", closeTeacherModal);
+      document.getElementById("btn-cancel-teacher").addEventListener("click", closeTeacherModal);
+      document.getElementById("teacher-modal").addEventListener("click", (e) => {
+        if (e.target.id === "teacher-modal") closeTeacherModal();
+      });
+
+      document.getElementById("btn-teacher-login").addEventListener("click", () => {
+        const val = document.getElementById("teacher-code-input").value.trim();
+        const err = document.getElementById("teacher-login-error");
+        if (val === persisted.teacherCode) {
+          SoundFX.hint();
+          teacherAuthenticated = true;
+          err.classList.add("hidden");
+          document.getElementById("teacher-login-view").classList.add("hidden");
+          document.getElementById("teacher-editor-view").classList.remove("hidden");
+          startTeacherDraft();
+        } else {
+          SoundFX.wrong();
+          err.textContent = "Feil lærerkode. Prøv igjen (standard er 1234).";
+          err.classList.remove("hidden");
+        }
+      });
+
+      document.getElementById("btn-clear-leaderboard").addEventListener("click", () => {
+        SoundFX.wrong();
+        persisted.leaderboard = [];
+        savePersistedData();
+        updateTeacherLeaderboardCount();
+        const fb = document.getElementById("teacher-save-feedback");
+        fb.textContent = "Topp 5-listen er nullstilt!";
+        fb.classList.remove("hidden");
+      });
+
+      document.getElementById("btn-add-room").addEventListener("click", () => {
+        saveCurrentDraftFields();
+        const nextNum = draftRooms.length + 1;
+        draftRooms.push({
+          id: "room-" + Date.now(),
+          name: `Nytt rom ${nextNum}`,
+          story: "Undersøk terminalen i rommet for å finne koden til jerndøren.",
+          prompt: "Skriv inn oppgaveteksten her...",
+          formatNote: "Skriv rett svar uten svaralternativer.",
+          placeholder: "Skriv svaret ditt...",
+          visualType: "none",
+          customImageDataUrl: "",
+          answers: ["123"],
+          matchMode: "text",
+          hasHints: true,
+          hint1: "Første hint...",
+          hint1ImageDataUrl: "",
+          hint1DelaySeconds: 30,
+          hint2: "Andre hint...",
+          hint2ImageDataUrl: "",
+          hint2DelaySeconds: 60,
+          theme: "stone"
+        });
+        activeEditorIdx = draftRooms.length - 1;
+        renderEditorTabs();
+        renderEditorFields();
+      });
+
+      document.getElementById("btn-restore-defaults").addEventListener("click", () => {
+        SoundFX.open();
+        draftRooms = JSON.parse(JSON.stringify(DEFAULT_ROOMS));
+        activeEditorIdx = 0;
+        renderEditorTabs();
+        renderEditorFields();
+        const fb = document.getElementById("teacher-save-feedback");
+        fb.textContent = "Standardrom lastet inn — klikk «Lagre og oppdater spill» for å ta i bruk.";
+        fb.classList.remove("hidden");
+      });
+
+      document.getElementById("btn-save-teacher").addEventListener("click", () => {
+        saveCurrentDraftFields();
+        const newCode = document.getElementById("new-teacher-code").value.trim();
+        if (newCode) persisted.teacherCode = newCode;
+        persisted.rooms = JSON.parse(JSON.stringify(draftRooms));
+        savePersistedData();
+        SoundFX.unlock();
+
+        const fb = document.getElementById("teacher-save-feedback");
+        fb.textContent = "Endringene er lagret og oppdatert i spillet!";
+        fb.classList.remove("hidden");
+        closeTeacherModal();
+        resetFullGameToCharacterSelect();
+      });
+    }
+
+    setInterval(() => {
+      if (gameSession.started && gameSession.timerRunning && !gameSession.completed) {
+        gameSession.elapsedSeconds += 1;
+        gameSession.roomElapsedSeconds += 1;
+        document.getElementById("hud-timer").textContent = formatTime(gameSession.elapsedSeconds);
+        document.getElementById("hud-score").textContent = String(calculateCurrentScore());
+
+        const room = persisted.rooms[gameSession.currentRoomIndex];
+        if (room && room.hasHints) {
+          if (!gameSession.announcedHints[room.id]) {
+            gameSession.announcedHints[room.id] = { h1: false, h2: false };
+          }
+          if (hasHintContent(room, 1) && (Number(room.hint1DelaySeconds) || 0) > 0 && isHintUnlocked(room, 1) && !gameSession.announcedHints[room.id].h1) {
+            gameSession.announcedHints[room.id].h1 = true;
+            SoundFX.hintReady();
+          }
+          if (hasHintContent(room, 2) && (Number(room.hint2DelaySeconds) || 0) > 0 && isHintUnlocked(room, 2) && !gameSession.announcedHints[room.id].h2) {
+            gameSession.announcedHints[room.id].h2 = true;
+            SoundFX.hintReady();
+          }
+
+          if (gameSession.modalOpen && gameSession.activeHintModal && gameSession.activeHintModal.roomId === room.id) {
+            const hNum = gameSession.activeHintModal.hintNumber;
+            const rem = getHintRemainingSeconds(room, hNum);
+            if (rem <= 0) {
+              openHintModal(room, hNum, true);
+            } else {
+              const cdEl = document.getElementById("hint-modal-countdown");
+              if (cdEl) cdEl.textContent = formatTime(rem);
+            }
+          }
+        }
+      }
+    }, 1000);
+
+    window.addEventListener("DOMContentLoaded", () => {
+      setupControls();
+      placePlayerAtEntrance();
+      updateHUD();
+      openStartModal();
+      requestAnimationFrame(gameLoop);
+    });
+  </script>
+</body>
+</html>
